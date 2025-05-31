@@ -1,0 +1,62 @@
+<?php
+
+use App\Http\Controllers\Admin;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Shop;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', function () {
+    return view('welcome');
+})->name('home');
+
+Route::middleware(['auth'])->group(function () {
+    Route::get('/dashboard', function () {
+        return auth()->user()->role === 'admin'
+            ? redirect()->route('admin.dashboard')
+            : redirect()->route('menu.index');
+    })->name('dashboard');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+// Admin Routes
+Route::middleware(['auth', 'admin'])->group(function () {
+    Route::prefix('admin')->name('admin.')->group(function () {
+       Route::get('/dashboard', function () {
+        return view('admin.dashboard');
+        })->name('dashboard');
+
+        Route::get('/dashboard', [Admin\DashboardController::class, 'index'])->name('dashboard');
+
+        Route::resource('products', Admin\ProductController::class);
+
+        Route::resource('categories', Admin\CategoryController::class);
+
+        Route::resource('orders', Admin\OrderController::class);
+        Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.update-status');
+
+        Route::resource('tables', Admin\TableController::class);
+        Route::patch('/tables/{table}/status', [Admin\TableController::class, 'updateStatus'])->name('tables.update-status');
+
+        Route::resource('bookings', Admin\BookingController::class);
+    });
+});
+
+// Shop Routes
+Route::middleware(['auth', 'customer'])->group(function () {
+    Route::prefix('shop')->name('shop.')->group(function () {
+        Route::get('/cart', [Shop\CartController::class, 'index'])->name('cart.index');
+        Route::post('/cart/add/{product}', [Shop\CartController::class, 'add'])->name('cart.add');
+        Route::delete('/cart/remove/{product}', [Shop\CartController::class, 'remove'])->name('cart.remove');
+        Route::resource('orders', Shop\OrderController::class);
+        Route::resource('bookings', Shop\BookingController::class);
+    });
+});
+
+// Menu Routes (Public)
+Route::get('/menu', [Shop\MenuController::class, 'index'])->name('menu.index');
+Route::get('/menu/{category:slug}', [Shop\MenuController::class, 'category'])->name('menu.category');
+
+require __DIR__.'/auth.php';
