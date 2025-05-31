@@ -1,93 +1,213 @@
-<x-admin-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-            {{ __('Reports') }}
-        </h2>
-    </x-slot>
+<?php
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
-            <!-- Generate Report Form -->
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6">
-                    <h3 class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4">
-                        Generate Report
-                    </h3>
-                    <form action="{{ route('admin.reports.generate') }}" method="POST" class="space-y-4">
-                        @csrf
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
-                                <x-input-label for="report_type" :value="__('Report Type')" />
-                                <select id="report_type" name="report_type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
-                                    <option value="sales">Sales Report</option>
-                                    <option value="products">Products Report</option>
-                                    <option value="payments">Payments Report</option>
-                                </select>
-                            </div>
+namespace App\Http\Controllers\Admin;
 
-                            <div>
-                                <x-input-label for="start_date" :value="__('Start Date')" />
-                                <x-text-input id="start_date" name="start_date" type="date" class="mt-1 block w-full" required />
-                            </div>
+use App\Http\Controllers\Controller;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
-                            <div>
-                                <x-input-label for="end_date" :value="__('End Date')" />
-                                <x-text-input id="end_date" name="end_date" type="date" class="mt-1 block w-full" required />
-                            </div>
-                        </div>
+class ReportController extends Controller
+{
+    public function index()
+    {
+        $today = Carbon::today();
+        $startOfWeek = Carbon::now()->startOfWeek();
+        $startOfMonth = Carbon::now()->startOfMonth();
 
-                        <div class="flex items-center justify-end mt-4">
-                            <x-primary-button>
-                                {{ __('Generate Report') }}
-                            </x-primary-button>
-                        </div>
-                    </form>
-                </div>
-            </div>
+        // Daily Sales
+        $dailySales = DB::table('orders')
+            ->whereDate('created_at', $today)
+            ->select(
+                'payment_method',
+                DB::raw('COUNT(*) as transaction_count'),
+                DB::raw('SUM(total_amount) as total_amount'),
+                DB::raw('SUM(total_amount * 0.10) as total_tax')
+            )
+            ->groupBy('payment_method')
+            ->get();
 
-            <!-- Daily Summary Cards -->
-            <!-- ... (code sebelumnya tetap sama) ... -->
-        </div>
-    </div>
+        // Daily Totals
+        $dailyTotals = (object)[
+            'transaction_count' => $dailySales->sum('transaction_count'),
+            'total_amount' => $dailySales->sum('total_amount'),
+            'total_tax' => $dailySales->sum('total_tax')
+        ];
 
-    @push('scripts')
-    <script>
-        // Set default dates
-        document.addEventListener('DOMContentLoaded', function() {
-            const today = new Date();
-            const startDate = document.getElementById('start_date');
-            const endDate = document.getElementById('end_date');
+        // Weekly Sales
+        $weeklySales = DB::table('orders')
+            ->where('created_at', '>=', $startOfWeek)
+            ->select(
+                DB::raw('DATE(created_at) as date'),
+                DB::raw('COUNT(*) as transaction_count'),
+                DB::raw('SUM(total_amount) as daily_total'),
+                DB::raw('SUM(total_amount * 0.10) as total_tax')
+            )
+            ->groupBy('date')
+            ->orderBy('date')
+            ->get();
 
-            // Format date to YYYY-MM-DD
-            const formatDate = (date) => {
-                const d = new Date(date);
-                let month = '' + (d.getMonth() + 1);
-                let day = '' + d.getDate();
-                const year = d.getFullYear();
+        // Monthly Sales by Payment Method
+        $monthlySales = DB::table('orders')
+            ->where('created_at', '>=', $startOfMonth)
+            ->select(
+                'payment_method',
+                DB::raw('COUNT(*) as transaction_count'),
+                DB::raw('SUM(total_amount) as total_amount'),
+                DB::raw('SUM(total_amount * 0.10) as total_tax')
+            )
+            ->groupBy('payment_method')
+            ->get();
 
-                if (month.length < 2) month = '0' + month;
-                if (day.length < 2) day = '0' + day;
+        // Best Selling Items (Monthly)
+        $bestSellingItems = DB::table('order_items')
+            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->join('products', 'order_items.product_id', '=', 'products.id')
+            ->where('orders.created_at', '>=', $startOfMonth)
+            ->select(
+                'products.name',
+                DB::raw('SUM(order_items.quantity) as total_quantity'),
+                DB::raw('SUM(order_items.subtotal) as total_revenue')
+            )
+            ->groupBy('products.id', 'products.name')
+            ->orderBy('total_quantity', 'desc')
+            ->limit(5)
+            ->get();
 
-                return [year, month, day].join('-');
-            };
+        // Monthly Totals
+        $monthlyTotals = (object)[
+            'transaction_count' => $monthlySales->sum('transaction_count'),
+            'total_amount' => $monthlySales->sum('total_amount'),
+            'total_tax' => $monthlySales->sum('total_tax')
+        ];
 
-            // Set default start date to today
-            startDate.value = formatDate(today);
-            endDate.value = formatDate(today);
+        return view('admin.reports.index', compact(
+            'dailySales',
+            'dailyTotals',
+            'weeklySales',
+            'monthlySales',
+            'monthlyTotals',
+            'bestSellingItems'
+        ));
+    }
 
-            // Ensure end date is not before start date
-            startDate.addEventListener('change', function() {
-                if (endDate.value < this.value) {
-                    endDate.value = this.value;
-                }
-            });
+    public function generate(Request $request)
+    {
+        $request->validate([
+            'report_type' => 'required|in:sales,products,payments',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+        ]);
 
-            endDate.addEventListener('change', function() {
-                if (this.value < startDate.value) {
-                    this.value = startDate.value;
-                }
-            });
-        });
-    </script>
-    @endpush
-</x-admin-layout>
+        $startDate = Carbon::parse($request->start_date)->startOfDay();
+        $endDate = Carbon::parse($request->end_date)->endOfDay();
+
+        switch ($request->report_type) {
+            case 'sales':
+                $data = $this->getSalesReport($startDate, $endDate);
+                return view('admin.reports.sales', [
+                    'sales' => $data['sales'],
+                    'totals' => $data['totals'],
+                    'start_date' => $startDate,
+                    'end_date' => $endDate,
+                ]);
+
+            case 'products':
+                $data = $this->getProductsReport($startDate, $endDate);
+                return view('admin.reports.products', [
+                    'products' => $data['products'],
+                    'total_items_sold' => $data['total_items_sold'],
+                    'total_revenue' => $data['total_revenue'],
+                    'start_date' => $startDate,
+                    'end_date' => $endDate,
+                ]);
+
+            case 'payments':
+                $data = $this->getPaymentsReport($startDate, $endDate);
+                return view('admin.reports.payments', [
+                    'payments' => $data['payments'],
+                    'totals' => $data['totals'],
+                    'start_date' => $startDate,
+                    'end_date' => $endDate,
+                ]);
+
+            default:
+                return redirect()->back()->with('error', 'Invalid report type selected');
+        }
+    }
+
+    private function getSalesReport($startDate, $endDate)
+    {
+        $sales = DB::table('orders')
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->select(
+                DB::raw('DATE(created_at) as date'),
+                DB::raw('COUNT(*) as order_count'),
+                DB::raw('SUM(total_amount) as total_sales'),
+                DB::raw('SUM(total_amount * 0.10) as total_tax'),
+                DB::raw('payment_method')
+            )
+            ->groupBy('date', 'payment_method')
+            ->orderBy('date', 'asc')
+            ->get();
+
+        $totals = [
+            'total_orders' => $sales->sum('order_count'),
+            'total_sales' => $sales->sum('total_sales'),
+            'total_tax' => $sales->sum('total_tax')
+        ];
+
+        return [
+            'sales' => $sales,
+            'totals' => $totals
+        ];
+    }
+
+    private function getProductsReport($startDate, $endDate)
+    {
+        $products = DB::table('order_items')
+            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->join('products', 'order_items.product_id', '=', 'products.id')
+            ->whereBetween('orders.created_at', [$startDate, $endDate])
+            ->select(
+                'products.name',
+                DB::raw('SUM(order_items.quantity) as total_quantity'),
+                DB::raw('SUM(order_items.subtotal) as total_revenue')
+            )
+            ->groupBy('products.id', 'products.name')
+            ->orderBy('total_quantity', 'desc')
+            ->get();
+
+        return [
+            'products' => $products,
+            'total_items_sold' => $products->sum('total_quantity'),
+            'total_revenue' => $products->sum('total_revenue')
+        ];
+    }
+
+    private function getPaymentsReport($startDate, $endDate)
+    {
+        $payments = DB::table('orders')
+            ->whereBetween('created_at', [$startDate, $endDate])
+            ->select(
+                'payment_method',
+                DB::raw('COUNT(*) as transaction_count'),
+                DB::raw('SUM(total_amount) as total_amount'),
+                DB::raw('SUM(total_amount * 0.10) as total_tax')
+            )
+            ->groupBy('payment_method')
+            ->orderBy('total_amount', 'desc')
+            ->get();
+
+        $totals = [
+            'total_transactions' => $payments->sum('transaction_count'),
+            'total_amount' => $payments->sum('total_amount'),
+            'total_tax' => $payments->sum('total_tax')
+        ];
+
+        return [
+            'payments' => $payments,
+            'totals' => $totals
+        ];
+    }
+}
