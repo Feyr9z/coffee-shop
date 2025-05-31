@@ -52,6 +52,9 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::get('payments/{payment}', [Admin\PaymentController::class, 'show'])->name('payments.show');
         // Optional: route untuk generate invoice
         Route::get('payments/{payment}/invoice', [Admin\PaymentController::class, 'generateInvoice'])->name('payments.invoice');
+
+        Route::get('reports', [Admin\ReportController::class, 'index'])->name('reports.index');
+        Route::get('reports/generate', [Admin\ReportController::class, 'generateReport'])->name('reports.generate');
     });
 });
 

@@ -11,6 +11,8 @@ class Order extends Model
 {
     use HasFactory;
 
+    protected $table = 'orders'; // Tambahkan ini untuk eksplisit nama tabel
+
     protected $fillable = [
         'order_number',
         'table_id',
@@ -18,6 +20,20 @@ class Order extends Model
         'total_amount',
         'notes',
         'customer_name'
+    ];
+
+    // Tambahkan properti untuk casting
+    protected $casts = [
+        'total_amount' => 'decimal:2',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime'
+    ];
+
+    // Tambahkan properti untuk appends
+    protected $appends = [
+        'total_paid',
+        'remaining_amount',
+        'payment_status'
     ];
 
     protected static function boot()
@@ -39,17 +55,18 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
     public function calculateTotal(): void
     {
         $this->total_amount = $this->items->sum('subtotal');
         $this->save();
     }
 
-    public function payments()
-    {
-        return $this->hasMany(Payment::class);
-    }
-
+    // Get total paid amount
     public function getTotalPaidAttribute()
     {
         return $this->payments()
@@ -57,11 +74,13 @@ class Order extends Model
             ->sum('total_amount');
     }
 
+    // Get remaining amount to be paid
     public function getRemainingAmountAttribute()
     {
         return $this->total_amount - $this->total_paid;
     }
 
+    // Get payment status
     public function getPaymentStatusAttribute()
     {
         if ($this->remaining_amount <= 0) {
@@ -70,5 +89,22 @@ class Order extends Model
             return 'partially_paid';
         }
         return 'unpaid';
+    }
+
+    // Tambahkan scope untuk reports
+    public function scopeForDateRange($query, $startDate, $endDate)
+    {
+        return $query->whereBetween('created_at', [$startDate, $endDate]);
+    }
+
+    public function scopeCompleted($query)
+    {
+        return $query->where('status', 'completed');
+    }
+
+    // Tambahkan method untuk mendapatkan tax amount
+    public function getTaxAmountAttribute()
+    {
+        return $this->total_amount * 0.10; // 10% tax
     }
 }
