@@ -41,6 +41,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::patch('/tables/{table}/status', [Admin\TableController::class, 'updateStatus'])->name('tables.update-status');
 
         Route::resource('bookings', Admin\BookingController::class);
+
+        Route::resource('users', Admin\UserController::class);
     });
 });
 

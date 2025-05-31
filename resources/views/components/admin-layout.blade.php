@@ -47,6 +47,11 @@
                             <x-nav-link :href="route('admin.orders.index')" :active="request()->routeIs('admin.orders.*')">
                                 {{ __('Orders') }}
                             </x-nav-link>
+                            @if(auth()->user()->isAdmin())
+                                <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
+                                    {{ __('Users') }}
+                                </x-nav-link>
+                            @endif
                         </div>
                     </div>
 
