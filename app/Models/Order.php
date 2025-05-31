@@ -44,4 +44,31 @@ class Order extends Model
         $this->total_amount = $this->items->sum('subtotal');
         $this->save();
     }
+
+    public function payments()
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function getTotalPaidAttribute()
+    {
+        return $this->payments()
+            ->where('status', 'completed')
+            ->sum('total_amount');
+    }
+
+    public function getRemainingAmountAttribute()
+    {
+        return $this->total_amount - $this->total_paid;
+    }
+
+    public function getPaymentStatusAttribute()
+    {
+        if ($this->remaining_amount <= 0) {
+            return 'paid';
+        } elseif ($this->total_paid > 0) {
+            return 'partially_paid';
+        }
+        return 'unpaid';
+    }
 }

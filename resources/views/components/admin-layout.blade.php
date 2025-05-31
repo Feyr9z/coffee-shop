@@ -55,6 +55,9 @@
                             <x-nav-link :href="route('admin.reservations.index')" :active="request()->routeIs('admin.reservations.*')">
                                 {{ __('Reservations') }}
                             </x-nav-link>
+                            <x-nav-link :href="route('admin.payments.index')" :active="request()->routeIs('admin.payments.*')">
+                                {{ __('Payments') }}
+                            </x-nav-link>
                         </div>
                     </div>
 

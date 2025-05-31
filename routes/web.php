@@ -45,6 +45,13 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::resource('users', Admin\UserController::class);
 
         Route::resource('reservations', Admin\ReservationController::class);
+
+        Route::get('orders/{order}/payments/create', [Admin\PaymentController::class, 'create'])->name('payments.create');
+        Route::post('orders/{order}/payments', [Admin\PaymentController::class, 'store'])->name('payments.store');
+        Route::get('payments', [Admin\PaymentController::class, 'index'])->name('payments.index');
+        Route::get('payments/{payment}', [Admin\PaymentController::class, 'show'])->name('payments.show');
+        // Optional: route untuk generate invoice
+        Route::get('payments/{payment}/invoice', [Admin\PaymentController::class, 'generateInvoice'])->name('payments.invoice');
     });
 });
 
