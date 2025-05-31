@@ -52,6 +52,9 @@
                                     {{ __('Users') }}
                                 </x-nav-link>
                             @endif
+                            <x-nav-link :href="route('admin.reservations.index')" :active="request()->routeIs('admin.reservations.*')">
+                                {{ __('Reservations') }}
+                            </x-nav-link>
                         </div>
                     </div>
 

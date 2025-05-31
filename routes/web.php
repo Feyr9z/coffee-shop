@@ -43,6 +43,8 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::resource('bookings', Admin\BookingController::class);
 
         Route::resource('users', Admin\UserController::class);
+
+        Route::resource('reservations', Admin\ReservationController::class);
     });
 });
 
