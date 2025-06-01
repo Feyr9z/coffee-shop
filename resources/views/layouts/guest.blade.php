@@ -43,12 +43,45 @@
                         </a>
                     </div>
                 </div>
-                
-                <!-- Book a Table Button -->
-                <div class="flex items-center">
-                    <a href="{{ route('reservation') }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-[#C8A27A] hover:bg-[#B89165] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#C8A27A]">
-                        Book a Table
-                    </a>
+                <!-- Di bagian navigation, tambahkan sebelum Book a Table Button -->
+                <div class="flex items-center gap-4">
+                    @auth
+                        <!-- User Dropdown -->
+                        <div class="relative" x-data="{ open: false }">
+                            <button @click="open = !open" class="flex items-center text-gray-600 hover:text-gray-900">
+                                <span class="mr-2">{{ Auth::user()->name }}</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <!-- Dropdown menu -->
+                            <div x-show="open" @click.away="open = false" class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1">
+                                <a href="{{ route('profile.edit') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Profile</a>
+                                <a href="{{ route('reservations.index') }}" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">My Reservations</a>
+                                <form method="POST" action="{{ route('logout') }}">
+                                    @csrf
+                                    <button type="submit" class="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
+                                        Logout
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    @else
+                        <a href="{{ route('login') }}" class="text-gray-600 hover:text-gray-900">Login</a>
+                        <a href="{{ route('register') }}" class="text-gray-600 hover:text-gray-900">Register</a>
+                    @endauth
+
+                    <!-- Book a Table Button -->
+                    @auth
+                        <a href="{{ route('reservation') }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-[#C8A27A] hover:bg-[#B89165]">
+                            Book a Table
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-[#C8A27A] hover:bg-[#B89165]">
+                            Book a Table
+                        </a>
+                    @endauth
                 </div>
             </div>
         </div>

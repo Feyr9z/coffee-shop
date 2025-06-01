@@ -16,8 +16,12 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role',
-        'is_active'
+        'phone',
+        'points',
+        'membership_level',
+        'avatar',
+        'address',
+        'birthdate'
     ];
 
     protected $hidden = [
@@ -30,6 +34,26 @@ class User extends Authenticatable
         'password' => 'hashed',
         'is_active' => 'boolean',
     ];
+
+    public function reservations()
+    {
+        return $this->hasMany(Reservation::class);
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(Review::class);
+    }
+
+    public function getMembershipColor()
+    {
+        return match($this->membership_level) {
+            'bronze' => 'text-orange-700',
+            'silver' => 'text-gray-500',
+            'gold' => 'text-yellow-500',
+            default => 'text-gray-700',
+        };
+    }
 
     public function isAdmin(): bool
     {

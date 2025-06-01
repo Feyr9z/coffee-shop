@@ -70,6 +70,16 @@ Route::middleware(['auth', 'customer'])->group(function () {
     });
 });
 
+// Routes yang memerlukan login
+Route::middleware(['auth'])->group(function () {
+    Route::get('/reservation', [ReservationController::class, 'index'])->name('reservation');
+    Route::post('/reservation', [ReservationController::class, 'store']);
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+});
+
 // Menu Routes (Public)
 Route::get('/menu', [Shop\MenuController::class, 'index'])->name('menu.index');
 Route::get('/menu/{category:slug}', [Shop\MenuController::class, 'category'])->name('menu.category');
