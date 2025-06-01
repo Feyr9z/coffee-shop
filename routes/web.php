@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Shop;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\HomeController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -72,5 +73,13 @@ Route::middleware(['auth', 'customer'])->group(function () {
 // Menu Routes (Public)
 Route::get('/menu', [Shop\MenuController::class, 'index'])->name('menu.index');
 Route::get('/menu/{category:slug}', [Shop\MenuController::class, 'category'])->name('menu.category');
+
+
+Route::get('/', [HomeController::class, 'index'])->name('home');
+Route::get('/menu', [MenuController::class, 'index'])->name('menu');
+Route::get('/about', [AboutController::class, 'index'])->name('about');
+Route::get('/contact', [ContactController::class, 'index'])->name('contact');
+Route::get('/reservation', [ReservationController::class, 'index'])->name('reservation');
+Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe');
 
 require __DIR__.'/auth.php';
