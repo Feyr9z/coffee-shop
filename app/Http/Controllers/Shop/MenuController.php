@@ -3,28 +3,34 @@
 namespace App\Http\Controllers\Shop;
 
 use App\Http\Controllers\Controller;
-use App\Models\Product;
 use App\Models\Category;
+use App\Models\MenuItem;
+use Illuminate\Http\Request;
 
 class MenuController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $categories = Category::with(['products' => function($query) {
-            $query->where('is_available', true);
-        }])->get();
+        $query = MenuItem::with('category')
+            ->whereHas('category', function ($query) {
+                $query->where('status', 'active');
+            })
+            ->when($request->filled('category'), function ($query) use ($request) {
+                $query->whereHas('category', function ($q) use ($request) {
+                    $q->where('id', $request->category);
+                });
+            })
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $query->where('name', 'like', '%' . $request->search . '%')
+                    ->orWhere('description', 'like', '%' . $request->search . '%');
+            });
 
-        return view('shop.menu.index', compact('categories'));
-    }
+        $menuItems = $query->where('status', 'available')
+            ->get()
+            ->groupBy('category.name');
 
-    public function show(Product $product)
-    {
-        $product->load(['ratings.user', 'category']);
-        $relatedProducts = Product::where('category_id', $product->category_id)
-            ->where('id', '!=', $product->id)
-            ->limit(4)
-            ->get();
+        $categories = Category::where('status', 'active')->get();
 
-        return view('shop.menu.show', compact('product', 'relatedProducts'));
+        return view('shop.menu.index', compact('menuItems', 'categories'));
     }
 }
