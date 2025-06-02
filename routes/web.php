@@ -53,6 +53,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::get('/dashboard', [Admin\DashboardController::class, 'index'])->name('dashboard');
         Route::resource('products', Admin\ProductController::class);
         Route::resource('categories', Admin\CategoryController::class);
+        Route::resource('menu-items', Admin\MenuItemController::class);
         Route::resource('orders', Admin\OrderController::class);
         Route::patch('/orders/{order}/status', [Admin\OrderController::class, 'updateStatus'])->name('orders.update-status');
         Route::resource('tables', Admin\TableController::class);

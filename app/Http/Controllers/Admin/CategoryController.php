@@ -5,13 +5,12 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class CategoryController extends Controller
 {
     public function index()
     {
-        $categories = Category::latest()->paginate(10);
+        $categories = Category::withCount('menuItems')->latest()->paginate(10);
         return view('admin.categories.index', compact('categories'));
     }
 
@@ -25,9 +24,8 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:categories',
             'description' => 'nullable|string',
+            'status' => 'required|in:active,inactive'
         ]);
-
-        $validated['slug'] = Str::slug($validated['name']);
 
         Category::create($validated);
 
@@ -46,9 +44,8 @@ class CategoryController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255|unique:categories,name,' . $category->id,
             'description' => 'nullable|string',
+            'status' => 'required|in:active,inactive'
         ]);
-
-        $validated['slug'] = Str::slug($validated['name']);
 
         $category->update($validated);
 

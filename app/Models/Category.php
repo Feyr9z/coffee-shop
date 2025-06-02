@@ -4,20 +4,20 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Category extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'name',
-        'slug',
         'description',
+        'status'
     ];
 
-    public function products(): HasMany
+    public function menuItems()
     {
-        return $this->hasMany(Product::class);
+        return $this->hasMany(MenuItem::class);
     }
 }
