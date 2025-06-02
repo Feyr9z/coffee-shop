@@ -24,6 +24,7 @@ class Reservation extends Model
     ];
 
     protected $casts = [
+        'date' => 'date',
         'reservation_time' => 'datetime',
     ];
 
@@ -40,5 +41,10 @@ class Reservation extends Model
     public function updater(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by');
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 }

@@ -17,7 +17,7 @@
                     Experience the perfect blend of artisanal coffee and cozy ambiance
                 </p>
                 <div class="mt-10 flex justify-center gap-4">
-                    <a href="{{ route('menu') }}" class="rounded-md bg-[#C8A27A] px-6 py-3 text-lg font-semibold text-white shadow-sm hover:bg-[#B89165] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#C8A27A]">
+                    <a href="{{ route('menu.index') }}" class="rounded-md bg-[#C8A27A] px-6 py-3 text-lg font-semibold text-white shadow-sm hover:bg-[#B89165] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#C8A27A]">
                         View Menu
                     </a>
                     <a href="{{ route('reservation') }}" class="rounded-md bg-white px-6 py-3 text-lg font-semibold text-gray-900 shadow-sm hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-white">

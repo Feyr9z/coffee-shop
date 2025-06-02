@@ -21,7 +21,8 @@ class User extends Authenticatable
         'membership_level',
         'avatar',
         'address',
-        'birthdate'
+        'birthdate',
+        'last_login'
     ];
 
     protected $hidden = [

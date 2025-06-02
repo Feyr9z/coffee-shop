@@ -32,7 +32,7 @@
                         <a href="{{ route('home') }}" class="inline-flex items-center px-1 pt-1 text-sm font-medium {{ request()->routeIs('home') ? 'text-gray-900 border-b-2 border-[#C8A27A]' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                             Home
                         </a>
-                        <a href="{{ route('menu') }}" class="inline-flex items-center px-1 pt-1 text-sm font-medium {{ request()->routeIs('menu') ? 'text-gray-900 border-b-2 border-[#C8A27A]' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
+                        <a href="{{ route('menu.index') }}" class="inline-flex items-center px-1 pt-1 text-sm font-medium {{ request()->routeIs('menu') ? 'text-gray-900 border-b-2 border-[#C8A27A]' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
                             Menu
                         </a>
                         <a href="{{ route('about') }}" class="inline-flex items-center px-1 pt-1 text-sm font-medium {{ request()->routeIs('about') ? 'text-gray-900 border-b-2 border-[#C8A27A]' : 'text-gray-500 hover:text-gray-700 hover:border-gray-300' }}">
@@ -109,7 +109,7 @@
                     <h3 class="text-white text-lg font-bold mb-4">Quick Links</h3>
                     <ul class="space-y-2">
                         <li><a href="{{ route('home') }}" class="text-gray-400 hover:text-white text-sm">Home</a></li>
-                        <li><a href="{{ route('menu') }}" class="text-gray-400 hover:text-white text-sm">Menu</a></li>
+                        <li><a href="{{ route('menu.index') }}" class="text-gray-400 hover:text-white text-sm">Menu</a></li>
                         <li><a href="{{ route('about') }}" class="text-gray-400 hover:text-white text-sm">About</a></li>
                         <li><a href="{{ route('contact') }}" class="text-gray-400 hover:text-white text-sm">Contact</a></li>
                     </ul>
