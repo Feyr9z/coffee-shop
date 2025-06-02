@@ -10,7 +10,11 @@ class TableController extends Controller
 {
     public function index()
     {
-        $tables = Table::latest()->paginate(10);
+        $tables = Table::withCount(['reservations' => function($query) {
+            $query->whereDate('date', '>=', now())
+                  ->whereIn('status', ['confirmed', 'pending']);
+        }])->get();
+
         return view('admin.tables.index', compact('tables'));
     }
 
@@ -22,16 +26,14 @@ class TableController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'number' => 'required|string|max:255|unique:tables',
-            'capacity' => 'required|integer|min:1',
-            'status' => 'required|in:available,occupied,reserved',
-            'notes' => 'nullable|string',
+            'number' => 'required|string|unique:tables,number',
+            'capacity' => 'required|integer|min:1|max:20',
+            'description' => 'nullable|string|max:500'
         ]);
 
         Table::create($validated);
 
-        return redirect()
-            ->route('admin.tables.index')
+        return redirect()->route('admin.tables.index')
             ->with('success', 'Table created successfully.');
     }
 
@@ -43,38 +45,27 @@ class TableController extends Controller
     public function update(Request $request, Table $table)
     {
         $validated = $request->validate([
-            'number' => 'required|string|max:255|unique:tables,number,' . $table->id,
-            'capacity' => 'required|integer|min:1',
+            'number' => 'required|string|unique:tables,number,' . $table->id,
+            'capacity' => 'required|integer|min:1|max:20',
             'status' => 'required|in:available,occupied,reserved',
-            'notes' => 'nullable|string',
+            'description' => 'nullable|string|max:500'
         ]);
 
         $table->update($validated);
 
-        return redirect()
-            ->route('admin.tables.index')
+        return redirect()->route('admin.tables.index')
             ->with('success', 'Table updated successfully.');
     }
 
     public function destroy(Table $table)
     {
+        if ($table->reservations()->whereIn('status', ['confirmed', 'pending'])->exists()) {
+            return back()->with('error', 'Cannot delete table with active reservations.');
+        }
+
         $table->delete();
 
-        return redirect()
-            ->route('admin.tables.index')
+        return redirect()->route('admin.tables.index')
             ->with('success', 'Table deleted successfully.');
-    }
-
-    public function updateStatus(Request $request, Table $table)
-    {
-        $validated = $request->validate([
-            'status' => 'required|in:available,occupied,reserved',
-        ]);
-
-        $table->update($validated);
-
-        return redirect()
-            ->route('admin.tables.index')
-            ->with('success', 'Table status updated successfully.');
     }
 }

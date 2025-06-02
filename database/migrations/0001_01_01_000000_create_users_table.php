@@ -17,6 +17,15 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->enum('role', ['admin', 'cashier', 'waiter', 'customer'])->default('customer');
+            $table->boolean('is_active')->default(true);
+            $table->string('phone')->nullable();
+            $table->integer('points')->default(0);
+            $table->enum('membership_level', ['bronze', 'silver', 'gold'])->default('bronze');
+            $table->string('avatar')->nullable();
+            $table->text('address')->nullable();
+            $table->date('birthdate')->nullable();
+            $table->timestamp('last_login')->nullable(); // last_login sudah ada di sini
             $table->rememberToken();
             $table->timestamps();
         });

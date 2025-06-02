@@ -1,107 +1,99 @@
 <x-admin-layout>
-    <x-slot:header>
-        <div class="flex justify-between">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                {{ __('Reservations') }}
-            </h2>
-            <a href="{{ route('admin.reservations.create') }}" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
-                New Reservation
-            </a>
-        </div>
-    </x-slot>
-
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100">
-                    @if (session('success'))
-                        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-4" role="alert">
-                            <span class="block sm:inline">{{ session('success') }}</span>
+            <!-- Search & Filters -->
+            <div class="mb-6 bg-white rounded-lg shadow p-6">
+                <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div>
+                        <label for="search" class="block text-sm font-medium text-gray-700">Search</label>
+                        <input type="text" name="search" value="{{ request('search') }}"
+                               class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
+                               placeholder="Search by name or email">
+                    </div>
+                    <div>
+                        <label for="date" class="block text-sm font-medium text-gray-700">Date</label>
+                        <input type="date" name="date" value="{{ request('date') }}"
+                               class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                    </div>
+                    <div>
+                        <label for="status" class="block text-sm font-medium text-gray-700">Status</label>
+                        <select name="status" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                            <option value="">All Status</option>
+                            <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending</option>
+                            <option value="confirmed" {{ request('status') === 'confirmed' ? 'selected' : '' }}>Confirmed</option>
+                            <option value="cancelled" {{ request('status') === 'cancelled' ? 'selected' : '' }}>Cancelled</option>
+                            <option value="completed" {{ request('status') === 'completed' ? 'selected' : '' }}>Completed</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button type="submit" class="bg-[#C8A27A] text-white px-4 py-2 rounded-md hover:bg-[#B89165]">
+                            Apply Filters
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+                <div class="p-6 bg-white border-b border-gray-200">
+                    @if(session('success'))
+                        <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
+                            {{ session('success') }}
                         </div>
                     @endif
 
                     <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                        <table class="min-w-full divide-y divide-gray-200">
                             <thead>
                                 <tr>
-                                    <th class="px-6 py-3 bg-gray-50 dark:bg-gray-800 text-left">
-                                        <span class="text-xs leading-4 font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Customer</span>
+                                    <th class="px-6 py-3 bg-gray-50 text-left">
+                                        <span class="text-xs font-medium text-gray-500 uppercase">Customer</span>
                                     </th>
-                                    <th class="px-6 py-3 bg-gray-50 dark:bg-gray-800 text-left">
-                                        <span class="text-xs leading-4 font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Table</span>
+                                    <th class="px-6 py-3 bg-gray-50 text-left">
+                                        <span class="text-xs font-medium text-gray-500 uppercase">Date & Time</span>
                                     </th>
-                                    <th class="px-6 py-3 bg-gray-50 dark:bg-gray-800 text-left">
-                                        <span class="text-xs leading-4 font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date & Time</span>
+                                    <th class="px-6 py-3 bg-gray-50 text-left">
+                                        <span class="text-xs font-medium text-gray-500 uppercase">Table</span>
                                     </th>
-                                    <th class="px-6 py-3 bg-gray-50 dark:bg-gray-800 text-left">
-                                        <span class="text-xs leading-4 font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Guests</span>
+                                    <th class="px-6 py-3 bg-gray-50 text-left">
+                                        <span class="text-xs font-medium text-gray-500 uppercase">Status</span>
                                     </th>
-                                    <th class="px-6 py-3 bg-gray-50 dark:bg-gray-800 text-left">
-                                        <span class="text-xs leading-4 font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</span>
-                                    </th>
-                                    <th class="px-6 py-3 bg-gray-50 dark:bg-gray-800">
-                                        <span class="text-xs leading-4 font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</span>
+                                    <th class="px-6 py-3 bg-gray-50 text-left">
+                                        <span class="text-xs font-medium text-gray-500 uppercase">Actions</span>
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
-                                @foreach($reservations as $reservation)
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                @forelse($reservations as $reservation)
                                     <tr>
-                                        <td class="px-6 py-4 whitespace-no-wrap">
-                                            <div class="text-sm leading-5 text-gray-900 dark:text-gray-200">
-                                                {{ $reservation->customer_name }}
-                                                <div class="text-xs text-gray-500 dark:text-gray-400">
-                                                    {{ $reservation->customer_phone }}
-                                                </div>
-                                            </div>
+                                        <td class="px-6 py-4">
+                                            <div class="text-sm font-medium text-gray-900">{{ $reservation->user->name }}</div>
+                                            <div class="text-sm text-gray-500">{{ $reservation->user->email }}</div>
                                         </td>
-                                        <td class="px-6 py-4 whitespace-no-wrap">
-                                            <div class="text-sm leading-5 text-gray-900 dark:text-gray-200">
-                                                Table {{ $reservation->table->number }}
-                                                <div class="text-xs text-gray-500 dark:text-gray-400">
-                                                    {{ $reservation->table->capacity }} persons
-                                                </div>
-                                            </div>
+                                        <td class="px-6 py-4">
+                                            <div class="text-sm text-gray-900">{{ $reservation->formatted_date }}</div>
+                                            <div class="text-sm text-gray-500">{{ $reservation->formatted_time }}</div>
                                         </td>
-                                        <td class="px-6 py-4 whitespace-no-wrap">
-                                            <div class="text-sm leading-5 text-gray-900 dark:text-gray-200">
-                                                {{ $reservation->reservation_time->format('d M Y') }}
-                                                <div class="text-xs text-gray-500 dark:text-gray-400">
-                                                    {{ $reservation->reservation_time->format('H:i') }}
-                                                </div>
-                                            </div>
+                                        <td class="px-6 py-4">
+                                            <div class="text-sm text-gray-900">Table {{ $reservation->table->number }}</div>
+                                            <div class="text-sm text-gray-500">{{ $reservation->guests }} guests</div>
                                         </td>
-                                        <td class="px-6 py-4 whitespace-no-wrap">
-                                            <div class="text-sm leading-5 text-gray-900 dark:text-gray-200">
-                                                {{ $reservation->guest_count }} persons
-                                            </div>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-no-wrap">
-                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
-                                                {{ $reservation->status === 'confirmed' ? 'bg-green-100 text-green-800' :
-                                                   ($reservation->status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                                                   ($reservation->status === 'cancelled' ? 'bg-red-100 text-red-800' :
-                                                   'bg-gray-100 text-gray-800')) }}">
+                                        <td class="px-6 py-4">
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{ $reservation->status_badge }}">
                                                 {{ ucfirst($reservation->status) }}
                                             </span>
                                         </td>
-                                        <td class="px-6 py-4 whitespace-no-wrap text-right text-sm font-medium">
-                                            <a href="{{ route('admin.reservations.edit', $reservation) }}"
-                                                class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-600 mr-3">
-                                                Edit
-                                            </a>
-                                            <form action="{{ route('admin.reservations.destroy', $reservation) }}" method="POST" class="inline-block">
-                                                @csrf
-                                                @method('DELETE')
-                                                <button type="submit"
-                                                    class="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-600"
-                                                    onclick="return confirm('Are you sure you want to cancel this reservation?')">
-                                                    Cancel
-                                                </button>
-                                            </form>
+                                        <td class="px-6 py-4 text-sm font-medium">
+                                            <a href="{{ route('admin.reservations.show', $reservation) }}"
+                                               class="text-indigo-600 hover:text-indigo-900">View Details</a>
                                         </td>
                                     </tr>
-                                @endforeach
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="px-6 py-4 text-center text-gray-500">
+                                            No reservations found
+                                        </td>
+                                    </tr>
+                                @endforelse
                             </tbody>
                         </table>
                     </div>

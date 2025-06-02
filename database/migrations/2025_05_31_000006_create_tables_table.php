@@ -15,6 +15,7 @@ return new class extends Migration
             $table->enum('status', ['available', 'occupied', 'reserved'])->default('available');
             $table->text('notes')->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

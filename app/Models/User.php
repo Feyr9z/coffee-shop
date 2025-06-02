@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// Import yang benar untuk Authenticatable
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Notifications\Notifiable;
@@ -16,13 +15,15 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'role',          // Fixed missing comma
         'phone',
         'points',
         'membership_level',
         'avatar',
         'address',
         'birthdate',
-        'last_login'
+        'last_login',
+        'is_active'
     ];
 
     protected $hidden = [
@@ -34,6 +35,9 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
         'is_active' => 'boolean',
+        'birthdate' => 'date',
+        'last_login' => 'datetime',
+        'points' => 'integer',
     ];
 
     public function reservations()

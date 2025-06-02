@@ -4,38 +4,46 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Carbon\Carbon;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Table extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'tables';
 
     protected $fillable = [
         'number',
         'capacity',
-        'status'
+        'status',
+        'description'
+    ];
+
+    protected $casts = [
+        'capacity' => 'integer'
     ];
 
     public function reservations()
     {
-        return $this->hasMany(Reservation::class);
+        return $this->hasMany(Reservation::class, 'cafe_table_id');
     }
 
-    public function hasReservationForDateTime(Carbon $dateTime, $excludeReservationId = null)
+    public function isAvailable($date, $time)
     {
-        // Check if there are any active reservations for this table
-        // within 2 hours before or after the requested time
-        return $this->reservations()
-            ->where('status', '!=', 'cancelled')
-            ->when($excludeReservationId, function($query) use ($excludeReservationId) {
-                return $query->where('id', '!=', $excludeReservationId);
-            })
-            ->where(function ($query) use ($dateTime) {
-                $query->whereBetween('reservation_time', [
-                    $dateTime->copy()->subHours(2),
-                    $dateTime->copy()->addHours(2)
-                ]);
-            })
+        return !$this->reservations()
+            ->where('date', $date)
+            ->where('time', $time)
+            ->whereIn('status', ['confirmed', 'pending'])
             ->exists();
+    }
+
+    public function getStatusBadgeAttribute()
+    {
+        return match($this->status) {
+            'available' => 'bg-green-100 text-green-800',
+            'occupied' => 'bg-red-100 text-red-800',
+            'reserved' => 'bg-yellow-100 text-yellow-800',
+            default => 'bg-gray-100 text-gray-800',
+        };
     }
 }
