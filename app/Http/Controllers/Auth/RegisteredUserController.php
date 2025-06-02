@@ -34,7 +34,7 @@ class RegisteredUserController extends Controller
             'email' => $request->email,
             'phone' => $request->phone,
             'password' => Hash::make($request->password),
-            'role' => 'user',
+            'role' => 'customer',
             'points' => 0,
             'membership_level' => 'bronze',
         ]);

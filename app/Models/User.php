@@ -15,7 +15,7 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
-        'role',          // Fixed missing comma
+        'role',
         'phone',
         'points',
         'membership_level',
@@ -24,6 +24,12 @@ class User extends Authenticatable
         'birthdate',
         'last_login',
         'is_active'
+    ];
+
+    protected $attributes = [
+        'role' => 'customer',
+        'points' => 0,
+        'membership_level' => 'bronze'
     ];
 
     protected $hidden = [
