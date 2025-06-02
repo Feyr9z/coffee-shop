@@ -77,6 +77,35 @@ class ReservationController extends Controller
         }
     }
 
+    public function show(Reservation $reservation)
+    {
+        return view('admin.reservations.show', compact('reservation'));
+    }
+
+    public function updateStatus(Reservation $reservation, Request $request)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:pending,confirmed,cancelled,completed'
+        ]);
+
+        $oldStatus = $reservation->status;
+        $reservation->update([
+            'status' => $validated['status'],
+            'updated_by' => auth()->id()
+        ]);
+
+        // Update table status sesuai status reservasi
+        if ($validated['status'] === 'cancelled') {
+            $reservation->table->update(['status' => 'available']);
+        } elseif ($validated['status'] === 'confirmed') {
+            $reservation->table->update(['status' => 'reserved']);
+        } elseif ($validated['status'] === 'completed') {
+            $reservation->table->update(['status' => 'available']);
+        }
+
+        return back()->with('success', 'Reservation status updated successfully.');
+    }
+
     public function edit(Reservation $reservation)
     {
         $tables = Table::all();

@@ -52,9 +52,7 @@
                                         </td>
                                         <td class="px-6 py-4 whitespace-no-wrap">
                                             <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
-                                                {{ $table->status === 'available' ? 'bg-green-100 text-green-800' :
-                                                   ($table->status === 'occupied' ? 'bg-red-100 text-red-800' :
-                                                   'bg-yellow-100 text-yellow-800') }}">
+                                                {{ $table->status_badge }}">
                                                 {{ ucfirst($table->status) }}
                                             </span>
                                             <form action="{{ route('admin.tables.update-status', $table) }}" method="POST" class="inline-block ml-2">
@@ -69,7 +67,7 @@
                                             </form>
                                         </td>
                                         <td class="px-6 py-4">
-                                            <div class="text-sm leading-5 text-gray-900 dark:text-gray-200">{{ $table->notes }}</div>
+                                            <div class="text-sm leading-5 text-gray-900 dark:text-gray-200">{{ $table->description }}</div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-no-wrap text-right text-sm font-medium">
                                             <a href="{{ route('admin.tables.edit', $table) }}" class="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-600">Edit</a>
@@ -92,7 +90,9 @@
                     </div>
 
                     <div class="mt-4">
-                        {{ $tables->links() }}
+                        @if($tables->hasPages())
+                            {{ $tables->links() }}
+                        @endif
                     </div>
                 </div>
             </div>

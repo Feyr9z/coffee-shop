@@ -13,7 +13,8 @@ class TableController extends Controller
         $tables = Table::withCount(['reservations' => function($query) {
             $query->whereDate('date', '>=', now())
                   ->whereIn('status', ['confirmed', 'pending']);
-        }])->get();
+        }])
+        ->paginate(10);
 
         return view('admin.tables.index', compact('tables'));
     }

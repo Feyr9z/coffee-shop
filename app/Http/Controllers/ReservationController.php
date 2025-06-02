@@ -2,89 +2,151 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Reservation;
 use App\Models\Table;
+use App\Models\Reservation;
 use Illuminate\Http\Request;
-use App\Notifications\ReservationConfirmation;
 use Carbon\Carbon;
 
 class ReservationController extends Controller
 {
-    private $occasions = [
-        'Birthday',
-        'Anniversary',
-        'Business Meeting',
-        'Date Night',
-        'Family Gathering',
-        'Other'
-    ];
 
     public function index()
     {
-        $reservations = auth()->user()->reservations()->latest()->get();
+        $user = auth()->user();
+
+        // Jika admin/staff, tampilkan semua reservasi
+        if ($user->role === 'admin' || $user->role === 'staff') {
+            $reservations = Reservation::with(['user', 'table'])
+                ->latest('date')
+                ->latest('time')
+                ->paginate(10);
+        } else {
+            // Jika customer, tampilkan hanya reservasi miliknya
+            $reservations = Reservation::with(['table'])
+                ->where('user_id', $user->id)
+                ->latest('date')
+                ->latest('time')
+                ->paginate(10);
+        }
+
         return view('reservations.index', compact('reservations'));
     }
 
     public function create()
     {
-        $tables = Table::all();
-        $occasions = $this->occasions;
-        $minDate = Carbon::today()->format('Y-m-d');
-        $maxDate = Carbon::today()->addMonths(3)->format('Y-m-d');
+        // Ambil meja yang tersedia
+        $tables = Table::where('status', 'available')
+            ->orderBy('capacity')
+            ->get();
 
-        return view('reservations.create', compact('tables', 'occasions', 'minDate', 'maxDate'));
+        // Generate time slots
+        $timeSlots = $this->generateTimeSlots();
+
+        // Cek next available jika tidak ada meja
+        $nextAvailable = $tables->isEmpty() ? $this->findNextAvailable(4) : null;
+
+        return view('reservations.create', compact('tables', 'timeSlots', 'nextAvailable'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'date' => 'required|date|after:today|before:+3 months',
-            'time' => ['required', 'date_format:H:i', function ($attribute, $value, $fail) {
-                $time = Carbon::createFromFormat('H:i', $value);
-                $openingTime = Carbon::createFromFormat('H:i', '10:00');
-                $closingTime = Carbon::createFromFormat('H:i', '22:00');
-
-                if ($time->lt($openingTime) || $time->gt($closingTime)) {
-                    $fail('Please select a time between 10:00 AM and 10:00 PM.');
-                }
-            }],
-            'guests' => 'required|integer|min:1|max:20',
-            'special_requests' => 'nullable|string|max:500',
-            'occasion' => 'nullable|string|in:' . implode(',', $this->occasions)
+            'table_id' => 'required|exists:tables,id',
+            'date' => 'required|date|after_or_equal:today',
+            'time' => 'required',
+            'guests' => 'required|integer|min:1|max:8',
+            'notes' => 'nullable|string'
         ]);
 
-        // Find available table
-        $requestTime = Carbon::parse($validated['date'] . ' ' . $validated['time']);
+        // Cek ketersediaan meja
+        $table = Table::find($validated['table_id']);
+        $isAvailable = !Reservation::where('table_id', $table->id)
+            ->where('date', $validated['date'])
+            ->where('time', $validated['time'])
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->exists();
 
-        $table = Table::where('capacity', '>=', $validated['guests'])
-            ->whereDoesntHave('reservations', function($query) use ($requestTime) {
-                $query->where('date', $requestTime->toDateString())
-                    ->where('time', $requestTime->format('H:i:00'))
-                    ->whereIn('status', ['confirmed', 'pending']);
-            })
-            ->orderBy('capacity')  // Get the smallest suitable table
-            ->first();
-
-        if (!$table) {
+        if (!$isAvailable) {
             return back()
-                ->withInput()
-                ->with('error', 'Sorry, no tables available for the selected date and time. Please try a different time or date.');
+                ->withErrors(['table_id' => 'This table is no longer available.'])
+                ->withInput();
         }
 
-        $reservation = auth()->user()->reservations()->create([
-            'table_id' => $table->id,
+        // Get authenticated user
+        $user = auth()->user();
+
+        // Buat reservasi
+        $reservation = Reservation::create([
+            'user_id' => $user->id,
+            'table_id' => $validated['table_id'],
+            'customer_name' => $user->name, // Tambahkan nama customer dari user yang login
+            'customer_email' => $user->email, // Tambahkan email customer dari user yang login
             'date' => $validated['date'],
             'time' => $validated['time'],
-            'guests' => $validated['guests'],
-            'special_requests' => $validated['special_requests'],
-            'occasion' => $validated['occasion'],
-            'status' => 'pending'
+            'guest_count' => $validated['guests'],
+            'notes' => $validated['notes'],
+            'status' => 'pending',
+            'created_by' => $user->id,
+            'updated_by' => $user->id
         ]);
 
-        // Send confirmation email
-        // auth()->user()->notify(new ReservationConfirmation($reservation));
+        // Update status meja
+        $table->update(['status' => 'reserved']);
 
-        return redirect()->route('reservations.index')
-            ->with('success', 'Reservation request submitted successfully! We will confirm your reservation shortly.');
+        return redirect()
+            ->route('reservations.show', $reservation)
+            ->with('success', 'Reservation created successfully! Please wait for confirmation.');
+    }
+
+    private function generateTimeSlots()
+    {
+        $slots = [];
+        $start = Carbon::createFromTime(10, 0); // Buka jam 10
+        $end = Carbon::createFromTime(22, 0);   // Tutup jam 22
+
+        while ($start <= $end) {
+            $slots[$start->format('H:i')] = $start->format('g:i A');
+            $start->addMinutes(30);
+        }
+
+        return $slots;
+    }
+
+    private function findNextAvailable($guests)
+    {
+        $date = now();
+        $found = false;
+        $nextSlot = null;
+
+        while (!$found && $date->diffInDays(now()) < 7) {
+            foreach ($this->generateTimeSlots() as $time => $label) {
+                $available = Table::where('capacity', '>=', $guests)
+                    ->where('status', 'available')
+                    ->whereDoesntHave('reservations', function($query) use ($date, $time) {
+                        $query->where('date', $date->toDateString())
+                            ->where('time', $time)
+                            ->whereIn('status', ['pending', 'confirmed']);
+                    })
+                    ->exists();
+
+                if ($available) {
+                    $nextSlot = [
+                        'date' => $date->toDateString(),
+                        'time' => $time,
+                        'formatted' => $date->format('l, F j, Y') . ' at ' . $label
+                    ];
+                    $found = true;
+                    break;
+                }
+            }
+            $date->addDay();
+        }
+
+        return $nextSlot;
+    }
+
+    public function show(Reservation $reservation)
+    {
+        return view('reservations.show', compact('reservation'));
     }
 }

@@ -38,9 +38,10 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // Reservation Routes
-    Route::get('/reservation', [ReservationController::class, 'create'])->name('reservation');
-    Route::post('/reservation', [ReservationController::class, 'store'])->name('reservation.store');
-    Route::get('/reservations', [ReservationController::class, 'index'])->name('reservations.index');
+    Route::get('/reservation', [ReservationController::class, 'index'])->name('reservations.index');
+    Route::get('/reservations/create', [ReservationController::class, 'create'])->name('reservations.create');
+    Route::post('/reservations', [ReservationController::class, 'store'])->name('reservations.store');
+    Route::get('/reservations/{reservation}', [ReservationController::class, 'show'])->name('reservations.show');
 
     // Review Routes
     Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
@@ -70,6 +71,11 @@ Route::middleware(['auth', 'admin'])->group(function () {
         // Report Routes
         Route::get('/reports', [Admin\ReportController::class, 'index'])->name('reports.index');
         Route::post('/reports/generate', [Admin\ReportController::class, 'generate'])->name('reports.generate');
+
+        Route::get('/reservations/{reservation}', [Admin\ReservationController::class, 'show'])
+        ->name('reservations.show');
+        Route::patch('/reservations/{reservation}/status', [Admin\ReservationController::class, 'updateStatus'])
+        ->name('reservations.update-status');
     });
 });
 

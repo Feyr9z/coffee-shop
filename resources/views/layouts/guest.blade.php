@@ -74,7 +74,7 @@
 
                     <!-- Book a Table Button -->
                     @auth
-                        <a href="{{ route('reservation') }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-[#C8A27A] hover:bg-[#B89165]">
+                        <a href="{{ route('reservations.index') }}" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-[#C8A27A] hover:bg-[#B89165]">
                             Book a Table
                         </a>
                     @else
