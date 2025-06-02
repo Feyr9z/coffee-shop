@@ -7,27 +7,21 @@ use Illuminate\Database\Seeder;
 
 class CategorySeeder extends Seeder
 {
-    public function run()
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
     {
-        $categories = [
+        // Create main categories
+        $mainCategories = [
             [
-                'name' => 'Hot Coffee',
-                'description' => 'Warm coffee beverages',
+                'name' => 'Food',
+                'description' => 'Delicious main courses and appetizers',
                 'status' => 'active'
             ],
             [
-                'name' => 'Cold Coffee',
-                'description' => 'Chilled coffee beverages',
-                'status' => 'active'
-            ],
-            [
-                'name' => 'Main Course',
-                'description' => 'Primary dishes',
-                'status' => 'active'
-            ],
-            [
-                'name' => 'Appetizers',
-                'description' => 'Starter dishes',
+                'name' => 'Beverages',
+                'description' => 'Refreshing drinks and beverages',
                 'status' => 'active'
             ],
             [
@@ -36,14 +30,27 @@ class CategorySeeder extends Seeder
                 'status' => 'active'
             ],
             [
-                'name' => 'Beverages',
-                'description' => 'Various drinks',
+                'name' => 'Snacks',
+                'description' => 'Light bites and appetizers',
                 'status' => 'active'
             ]
         ];
 
-        foreach ($categories as $category) {
-            Category::create($category);
+        // Create main categories
+        foreach ($mainCategories as $category) {
+            Category::firstOrCreate(
+                ['name' => $category['name']],
+                [
+                    'description' => $category['description'],
+                    'status' => $category['status']
+                ]
+            );
         }
+
+        // Create additional random categories using factory
+        Category::factory()
+            ->count(3)
+            ->active() // Make sure they're active
+            ->create();
     }
 }
