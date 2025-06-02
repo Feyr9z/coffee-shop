@@ -38,8 +38,8 @@
                             <x-nav-link :href="route('admin.categories.index')" :active="request()->routeIs('admin.categories.*')">
                                 {{ __('Categories') }}
                             </x-nav-link>
-                            <x-nav-link :href="route('admin.products.index')" :active="request()->routeIs('admin.products.*')">
-                                {{ __('Products') }}
+                            <x-nav-link :href="route('admin.menu-items.index')" :active="request()->routeIs('admin.products.*')">
+                                {{ __('Menu Item') }}
                             </x-nav-link>
                             <x-nav-link :href="route('admin.tables.index')" :active="request()->routeIs('admin.tables.*')">
                                 {{ __('Tables') }}
