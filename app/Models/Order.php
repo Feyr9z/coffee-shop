@@ -11,7 +11,7 @@ class Order extends Model
 {
     use HasFactory;
 
-    protected $table = 'orders'; // Tambahkan ini untuk eksplisit nama tabel
+    protected $table = 'orders';
 
     protected $fillable = [
         'order_number',
@@ -19,17 +19,21 @@ class Order extends Model
         'status',
         'total_amount',
         'notes',
-        'customer_name'
+        'customer_name',
+        // Tambahkan field baru
+        'user_id',
+        'email',
+        'phone',
+        'address',
+        'payment_method'
     ];
 
-    // Tambahkan properti untuk casting
     protected $casts = [
         'total_amount' => 'decimal:2',
         'created_at' => 'datetime',
         'updated_at' => 'datetime'
     ];
 
-    // Tambahkan properti untuk appends
     protected $appends = [
         'total_paid',
         'remaining_amount',
@@ -43,6 +47,12 @@ class Order extends Model
         static::creating(function ($order) {
             $order->order_number = 'ORD-' . date('Ymd') . '-' . str_pad((Order::count() + 1), 4, '0', STR_PAD_LEFT);
         });
+    }
+
+    // Tambahkan relasi dengan user
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function table(): BelongsTo
@@ -66,7 +76,6 @@ class Order extends Model
         $this->save();
     }
 
-    // Get total paid amount
     public function getTotalPaidAttribute()
     {
         return $this->payments()
@@ -74,13 +83,11 @@ class Order extends Model
             ->sum('total_amount');
     }
 
-    // Get remaining amount to be paid
     public function getRemainingAmountAttribute()
     {
         return $this->total_amount - $this->total_paid;
     }
 
-    // Get payment status
     public function getPaymentStatusAttribute()
     {
         if ($this->remaining_amount <= 0) {
@@ -91,7 +98,6 @@ class Order extends Model
         return 'unpaid';
     }
 
-    // Tambahkan scope untuk reports
     public function scopeForDateRange($query, $startDate, $endDate)
     {
         return $query->whereBetween('created_at', [$startDate, $endDate]);
@@ -102,9 +108,14 @@ class Order extends Model
         return $query->where('status', 'completed');
     }
 
-    // Tambahkan method untuk mendapatkan tax amount
     public function getTaxAmountAttribute()
     {
         return $this->total_amount * 0.10; // 10% tax
+    }
+
+    // Tambahkan method untuk delivery orders
+    public function isDeliveryOrder(): bool
+    {
+        return !empty($this->address);
     }
 }

@@ -18,13 +18,31 @@ class OrderItem extends Model
         'quantity',
         'unit_price',
         'subtotal',
-        'notes'
+        'notes',
+        // Tambahkan field baru
+        'discount_percentage'
     ];
 
     protected $casts = [
         'unit_price' => 'decimal:2',
         'subtotal' => 'decimal:2',
+        'discount_percentage' => 'decimal:2'
     ];
+
+    protected static function boot()
+    {
+        parent::boot();
+
+        static::creating(function ($orderItem) {
+            // Hitung subtotal saat membuat item baru
+            $price = $orderItem->unit_price;
+            if ($orderItem->discount_percentage > 0) {
+                $discount = $price * ($orderItem->discount_percentage / 100);
+                $price = $price - $discount;
+            }
+            $orderItem->subtotal = $price * $orderItem->quantity;
+        });
+    }
 
     public function order(): BelongsTo
     {
@@ -34,5 +52,16 @@ class OrderItem extends Model
     public function menuItem(): BelongsTo
     {
         return $this->belongsTo(MenuItem::class);
+    }
+
+    // Tambahkan method untuk mendapatkan harga setelah diskon
+    public function getDiscountedPriceAttribute()
+    {
+        $price = $this->unit_price;
+        if ($this->discount_percentage > 0) {
+            $discount = $price * ($this->discount_percentage / 100);
+            $price = $price - $discount;
+        }
+        return $price;
     }
 }
