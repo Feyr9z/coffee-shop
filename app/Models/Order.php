@@ -14,18 +14,19 @@ class Order extends Model
     protected $table = 'orders';
 
     protected $fillable = [
+        'user_id',
         'order_number',
         'table_id',
-        'status',
-        'total_amount',
-        'notes',
         'customer_name',
-        // Tambahkan field baru
-        'user_id',
         'email',
         'phone',
         'address',
-        'payment_method'
+        'notes',
+        'payment_method',
+        'status',
+        'subtotal',
+        'tax_amount',
+        'total_amount',
     ];
 
     protected $casts = [

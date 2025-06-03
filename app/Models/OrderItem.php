@@ -17,10 +17,9 @@ class OrderItem extends Model
         'menu_item_id',
         'quantity',
         'unit_price',
+        'discount_percentage',
         'subtotal',
-        'notes',
-        // Tambahkan field baru
-        'discount_percentage'
+        'notes'
     ];
 
     protected $casts = [

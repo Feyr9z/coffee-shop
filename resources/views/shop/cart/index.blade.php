@@ -44,20 +44,20 @@
                                                 @endif
                                             </div>
                                             <div class="flex flex-1 items-end justify-between text-sm">
-                                                <form action="{{ route('cart.update', $item) }}" method="POST" class="flex items-center">
-                                                    @csrf
-                                                    @method('PATCH')
-                                                    <label for="quantity-{{ $item->id }}" class="mr-2 text-gray-500 dark:text-gray-400">Qty</label>
-                                                    <input type="number"
-                                                           id="quantity-{{ $item->id }}"
-                                                           name="quantity"
-                                                           value="{{ $item->quantity }}"
-                                                           min="1"
-                                                           class="w-16 rounded-lg border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300">
-                                                    <button type="submit" class="ml-2 text-sm font-medium text-[#C8A27A] hover:text-[#B89165]">
-                                                        Update
-                                                    </button>
-                                                </form>
+                                                <form action="{{ route('cart.update', $item) }}" method="POST" class="flex items-center space-x-2">
+                                                @csrf
+                                                @method('PUT')  <!-- Ganti dari PATCH ke PUT -->
+                                                <input type="number"
+                                                    name="quantity"
+                                                    value="{{ $item->quantity }}"
+                                                    min="1"
+                                                    class="w-16 rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 shadow-sm"
+                                                >
+                                                <button type="submit"
+                                                        class="px-3 py-1 text-sm font-medium text-white bg-blue-600 rounded-md hover:bg-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-gray-800">
+                                                    Update
+                                                </button>
+                                            </form>
 
                                                 <form action="{{ route('cart.destroy', $item) }}" method="POST" class="flex">
                                                     @csrf

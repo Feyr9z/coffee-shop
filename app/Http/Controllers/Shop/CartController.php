@@ -52,19 +52,19 @@ class CartController extends Controller
 
     public function update(Request $request, CartItem $cartItem)
     {
-        $validated = $request->validate([
-            'quantity' => 'required|integer|min:1'
-        ]);
-
         if ($cartItem->user_id !== auth()->id()) {
             abort(403);
         }
+
+        $validated = $request->validate([
+            'quantity' => 'required|integer|min:1'
+        ]);
 
         $cartItem->update([
             'quantity' => $validated['quantity']
         ]);
 
-        return redirect()->back()->with('success', 'Cart updated!');
+        return redirect()->back()->with('success', 'Cart updated successfully!');
     }
 
     public function destroy(CartItem $cartItem)
