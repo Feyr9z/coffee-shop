@@ -11,6 +11,7 @@ class OrderController extends Controller
     public function index()
     {
         $orders = Order::with(['items.menuItem', 'table'])
+                      ->where('user_id', auth()->id())
                       ->orderBy('created_at', 'desc')
                       ->paginate(10);
 
@@ -19,6 +20,10 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
+        if ($order->user_id !== auth()->id()) {
+            abort(403, 'Unauthorized action.');
+        }
+
         $order->load(['items.menuItem', 'table']);
         return view('shop.orders.show', compact('order'));
     }
