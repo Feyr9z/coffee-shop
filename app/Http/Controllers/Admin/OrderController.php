@@ -13,7 +13,7 @@ class OrderController extends Controller
 {
     public function index()
     {
-        $orders = Order::with(['table', 'items.product'])->latest()->paginate(10);
+        $orders = Order::with(['table', 'items.menuItem'])->latest()->paginate(10);
         return view('admin.orders.index', compact('orders'));
     }
 
@@ -68,7 +68,7 @@ class OrderController extends Controller
 
     public function show(Order $order)
     {
-        $order->load(['table', 'items.product']);
+        $order->load(['table', 'items.menuItem']);
         return view('admin.orders.show', compact('order'));
     }
 
