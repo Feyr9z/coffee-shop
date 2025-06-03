@@ -28,6 +28,7 @@ Route::post('/menu/{menuItem}/cart', [Shop\CartController::class, 'store'])->nam
 Route::get('/menu/{category:slug}', [Shop\MenuController::class, 'category'])->name('menu.category');
 Route::put('/cart/{cartItem}', [Shop\CartController::class, 'update'])->name('cart.update');
 Route::delete('/cart/{cartItem}', [Shop\CartController::class, 'remove'])->name('cart.remove');
+Route::post('/cart/add', [Shop\CartController::class, 'add'])->name('cart.add');
 
 // Newsletter Route
 Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe');
