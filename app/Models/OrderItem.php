@@ -14,30 +14,25 @@ class OrderItem extends Model
 
     protected $fillable = [
         'order_id',
-        'product_id',
+        'menu_item_id',
         'quantity',
-        'price',
+        'unit_price',
         'subtotal',
         'notes'
     ];
 
     protected $casts = [
-        'price' => 'decimal:2',
+        'unit_price' => 'decimal:2',
         'subtotal' => 'decimal:2',
     ];
 
     public function order(): BelongsTo
     {
-        return $this->belongsTo(Order::class, 'order_id');
+        return $this->belongsTo(Order::class);
     }
 
-    public function product(): BelongsTo
+    public function menuItem(): BelongsTo
     {
-        return $this->belongsTo(Product::class); // Pastikan ini mengarah ke model Product yang benar
-    }
-
-    public function items()
-    {
-        return $this->hasMany(OrderItem::class, 'order_id');
+        return $this->belongsTo(MenuItem::class);
     }
 }

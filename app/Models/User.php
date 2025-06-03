@@ -6,6 +6,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class User extends Authenticatable
 {
@@ -84,5 +85,22 @@ class User extends Authenticatable
     public function isActive(): bool
     {
         return $this->is_active;
+    }
+
+    public function cartItems(): HasMany
+    {
+        return $this->hasMany(CartItem::class);
+    }
+
+    public function getCartTotalAttribute()
+    {
+        return $this->cartItems->sum(function($item) {
+            return $item->subtotal;
+        });
+    }
+
+    public function getCartCountAttribute()
+    {
+        return $this->cartItems()->sum('quantity');
     }
 }

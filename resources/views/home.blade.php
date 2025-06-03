@@ -22,9 +22,9 @@
                         View Menu
                     </a>
                     @auth
-                        <a href="{{ route('dashboard') }}"
+                        <a href="{{ route('reservations.index') }}"
                            class="rounded-md bg-white px-6 py-3 text-lg font-semibold text-gray-900 shadow-sm hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-white">
-                            Dashboard
+                            Booking Table
                         </a>
                     @else
                         <a href="{{ route('login') }}"

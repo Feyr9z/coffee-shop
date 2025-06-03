@@ -31,6 +31,8 @@ export default {
                     800: '#846358',
                     900: '#43302b',
                 },
+                'primary': '#C8A27A',
+                'primary-dark': '#B89165'
             },
         },
     },
