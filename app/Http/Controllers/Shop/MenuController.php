@@ -11,26 +11,36 @@ class MenuController extends Controller
 {
     public function index(Request $request)
     {
+        // Query menu items yang available
         $query = MenuItem::with('category')
             ->whereHas('category', function ($query) {
                 $query->where('status', 'active');
-            })
-            ->when($request->filled('category'), function ($query) use ($request) {
-                $query->whereHas('category', function ($q) use ($request) {
-                    $q->where('id', $request->category);
-                });
-            })
-            ->when($request->filled('search'), function ($query) use ($request) {
-                $query->where('name', 'like', '%' . $request->search . '%')
-                    ->orWhere('description', 'like', '%' . $request->search . '%');
             });
 
+        // Filter by category jika ada
+        if ($request->filled('category')) {
+            $query->whereHas('category', function ($q) use ($request) {
+                $q->where('id', $request->category);
+            });
+        }
+
+        // Search jika ada
+        if ($request->filled('search')) {
+            $query->where(function($q) use ($request) {
+                $q->where('name', 'like', '%' . $request->search . '%')
+                  ->orWhere('description', 'like', '%' . $request->search . '%');
+            });
+        }
+
+        // Get menu items dan group by category
         $menuItems = $query->where('status', 'available')
             ->get()
             ->groupBy('category.name');
 
+        // Get active categories
         $categories = Category::where('status', 'active')->get();
 
+        // Return view dengan data
         return view('shop.menu.index', compact('menuItems', 'categories'));
     }
 }

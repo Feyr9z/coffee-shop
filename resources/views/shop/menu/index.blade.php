@@ -63,14 +63,13 @@
                 <div class="mb-16">
                     <h2 class="text-2xl font-bold text-gray-900 dark:text-white mb-8">{{ $categoryName }}</h2>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                        @foreach($items as $item)
-                            <div class="group relative bg-white dark:bg-gray-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-all duration-300">
-                                <!-- Image -->
+                        @foreach($items as $menuItem)
+                            <div class="bg-white dark:bg-gray-800 rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow duration-300">
                                 <div class="aspect-w-16 aspect-h-9 bg-gray-200 dark:bg-gray-700">
-                                    @if($item->photo_url)
-                                        <img src="{{ Storage::url($item->photo_url) }}"
-                                             alt="{{ $item->name }}"
-                                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                    @if($menuItem->photo_url)
+                                        <img src="{{ Storage::url($menuItem->photo_url) }}"
+                                             alt="{{ $menuItem->name }}"
+                                             class="w-full h-full object-cover">
                                     @else
                                         <div class="w-full h-full flex items-center justify-center">
                                             <svg class="h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -78,50 +77,58 @@
                                             </svg>
                                         </div>
                                     @endif
-                                    @if($item->discount_percentage > 0)
+                                    @if($menuItem->discount_percentage > 0)
                                         <div class="absolute top-4 right-4">
                                             <span class="inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
-                                                -{{ $item->discount_percentage }}%
+                                                -{{ $menuItem->discount_percentage }}%
                                             </span>
                                         </div>
                                     @endif
                                 </div>
-
-                                <!-- Content -->
                                 <div class="p-6">
-                                    <h3 class="text-lg font-medium text-gray-900 dark:text-white group-hover:text-[#C8A27A] transition-colors duration-200">
-                                        {{ $item->name }}
+                                    <h3 class="text-lg font-medium text-gray-900 dark:text-white">
+                                        {{ $menuItem->name }}
                                     </h3>
-
-                                    @if($item->description)
+                                    @if($menuItem->description)
                                         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
-                                            {{ Str::limit($item->description, 100) }}
+                                            {{ Str::limit($menuItem->description, 100) }}
                                         </p>
                                     @endif
-
-                                    <div class="mt-4 flex items-end justify-between">
-                                        <div>
-                                            @if($item->discount_percentage > 0)
-                                                <div class="flex flex-col">
+                                    <form action="{{ route('cart.store', $menuItem) }}" method="POST">
+                                        @csrf
+                                        <div class="mt-4 flex items-end justify-between">
+                                            <div>
+                                                @if($menuItem->discount_percentage > 0)
+                                                    <div class="flex flex-col">
+                                                        <span class="text-lg font-bold text-[#C8A27A]">
+                                                            Rp {{ number_format($menuItem->price * (1 - $menuItem->discount_percentage / 100), 0, ',', '.') }}
+                                                        </span>
+                                                        <span class="text-sm text-gray-500 dark:text-gray-400 line-through">
+                                                            Rp {{ number_format($menuItem->price, 0, ',', '.') }}
+                                                        </span>
+                                                    </div>
+                                                @else
                                                     <span class="text-lg font-bold text-[#C8A27A]">
-                                                        Rp {{ number_format($item->price * (1 - $item->discount_percentage / 100), 0, ',', '.') }}
+                                                        Rp {{ number_format($menuItem->price, 0, ',', '.') }}
                                                     </span>
-                                                    <span class="text-sm text-gray-500 dark:text-gray-400 line-through">
-                                                        Rp {{ number_format($item->price, 0, ',', '.') }}
-                                                    </span>
-                                                </div>
-                                            @else
-                                                <span class="text-lg font-bold text-[#C8A27A]">
-                                                    Rp {{ number_format($item->price, 0, ',', '.') }}
-                                                </span>
-                                            @endif
+                                                @endif
+                                            </div>
+                                            <div class="flex items-center space-x-2">
+                                                <input type="number"
+                                                       name="quantity"
+                                                       value="1"
+                                                       min="1"
+                                                       class="w-16 px-2 py-2 text-center border border-gray-200 rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300">
+                                                <button type="submit"
+                                                        class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-[#C8A27A] hover:bg-[#B89165] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#C8A27A] transition-colors duration-200">
+                                                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                                                    </svg>
+                                                    Add to Cart
+                                                </button>
+                                            </div>
                                         </div>
-
-                                        <!-- Order Button (if implementing order functionality) -->
-                                        <button class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-[#C8A27A] hover:bg-[#B89165] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#C8A27A] transition-colors duration-200">
-                                            Order Now
-                                        </button>
-                                    </div>
+                                    </form>
                                 </div>
                             </div>
                         @endforeach

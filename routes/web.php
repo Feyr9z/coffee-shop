@@ -24,7 +24,10 @@ Route::post('/contact', [PageController::class, 'submitContact'])->name('contact
 
 // Menu Routes (Public)
 Route::get('/menu', [Shop\MenuController::class, 'index'])->name('menu.index');
+Route::post('/menu/{menuItem}/cart', [Shop\CartController::class, 'store'])->name('cart.store');
 Route::get('/menu/{category:slug}', [Shop\MenuController::class, 'category'])->name('menu.category');
+Route::put('/cart/{cartItem}', [Shop\CartController::class, 'update'])->name('cart.update');
+Route::delete('/cart/{cartItem}', [Shop\CartController::class, 'remove'])->name('cart.remove');
 
 // Newsletter Route
 Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe');
@@ -51,6 +54,7 @@ Route::middleware(['auth'])->group(function () {
 
      // Cart Routes
     Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+    Route::post('/cart/{menuItem}', [CartController::class, 'store'])->name('cart.store');
     Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
     Route::put('/cart/{cartItem}', [CartController::class, 'update'])->name('cart.update');
     Route::delete('/cart/{cartItem}', [CartController::class, 'remove'])->name('cart.remove');

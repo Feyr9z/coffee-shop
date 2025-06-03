@@ -1,66 +1,77 @@
 <?php
 
-namespace App\Http\Controllers\Shop;
+namespace App\Http\Controllers;
 
-use App\Http\Controllers\Controller;
-use App\Models\Product;
+use App\Models\CartItem;
+use App\Models\MenuItem;
 use Illuminate\Http\Request;
 
 class CartController extends Controller
 {
     public function index()
     {
-        return view('shop.cart.index');
+        $cartItems = auth()->user()->cartItems()->with('menuItem')->get();
+        $total = $cartItems->sum(function($item) {
+            $price = $item->menuItem->price;
+            if ($item->menuItem->discount_percentage > 0) {
+                $discount = $price * ($item->menuItem->discount_percentage / 100);
+                $price = $price - $discount;
+            }
+            return $price * $item->quantity;
+        });
+
+        return view('cart.index', compact('cartItems', 'total'));
     }
 
-    public function add(Request $request, Product $product)
+    public function store(Request $request, MenuItem $menuItem)
     {
-        $validated = $request->validate([
+        $request->validate([
             'quantity' => 'required|integer|min:1',
-            'special_instructions' => 'nullable|string'
+            'notes' => 'nullable|string|max:255',
         ]);
 
-        $cart = session()->get('cart', []);
+        $cartItem = CartItem::updateOrCreate(
+            [
+                'user_id' => auth()->id(),
+                'menu_item_id' => $menuItem->id,
+            ],
+            [
+                'quantity' => $request->quantity,
+                'notes' => $request->notes,
+            ]
+        );
 
-        $cart[$product->id] = [
-            'name' => $product->name,
-            'quantity' => $validated['quantity'],
-            'price' => $product->price,
-            'special_instructions' => $validated['special_instructions'] ?? '',
-            'image' => $product->image
-        ];
-
-        session()->put('cart', $cart);
-
-        return redirect()->back()->with('success', 'Product added to cart successfully!');
+        return back()->with('success', 'Item added to cart successfully');
     }
 
-    public function remove(Product $product)
+    public function update(Request $request, CartItem $cartItem)
     {
-        $cart = session()->get('cart', []);
+        $request->validate([
+            'quantity' => 'required|integer|min:1'
+        ]);
 
-        if(isset($cart[$product->id])) {
-            unset($cart[$product->id]);
-            session()->put('cart', $cart);
+        if ($cartItem->user_id !== auth()->id()) {
+            return back()->with('error', 'Unauthorized action');
         }
 
-        return redirect()->back()->with('success', 'Product removed successfully!');
+        if ($cartItem->menuItem->status === 'unavailable') {
+            return back()->with('error', 'This item is no longer available');
+        }
+
+        $cartItem->update([
+            'quantity' => $request->quantity
+        ]);
+
+        return back()->with('success', 'Cart updated successfully');
     }
 
-    public function update(Request $request)
+    public function remove(CartItem $cartItem)
     {
-        if($request->has('quantities')) {
-            $cart = session()->get('cart', []);
-
-            foreach($request->quantities as $productId => $quantity) {
-                if(isset($cart[$productId])) {
-                    $cart[$productId]['quantity'] = max(1, (int)$quantity);
-                }
-            }
-
-            session()->put('cart', $cart);
+        if ($cartItem->user_id !== auth()->id()) {
+            return back()->with('error', 'Unauthorized action');
         }
 
-        return redirect()->back()->with('success', 'Cart updated successfully!');
+        $cartItem->delete();
+        return back()->with('success', 'Item removed from cart');
     }
 }

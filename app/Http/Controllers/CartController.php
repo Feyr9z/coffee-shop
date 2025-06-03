@@ -23,6 +23,27 @@ class CartController extends Controller
         return view('cart.index', compact('cartItems', 'total'));
     }
 
+    public function store(Request $request, MenuItem $menuItem)
+    {
+        $request->validate([
+            'quantity' => 'required|integer|min:1',
+            'notes' => 'nullable|string|max:255',
+        ]);
+
+        $cartItem = CartItem::updateOrCreate(
+            [
+                'user_id' => auth()->id(),
+                'menu_item_id' => $menuItem->id,
+            ],
+            [
+                'quantity' => $request->quantity,
+                'notes' => $request->notes,
+            ]
+        );
+
+        return back()->with('success', 'Item added to cart successfully');
+    }
+
     public function update(Request $request, CartItem $cartItem)
     {
         $request->validate([
