@@ -103,7 +103,7 @@
                                 class="w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-md shadow-sm text-base font-medium text-white bg-[#C8A27A] hover:bg-[#B89165]">
                                 Place Order
                             </button>
-                            <a href="{{ route('shop.cart.index') }}"
+                            <a href="{{ route('cart.index') }}"
                                 class="w-full flex items-center justify-center px-6 py-3 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm text-base font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700">
                                 Back to Cart
                             </a>

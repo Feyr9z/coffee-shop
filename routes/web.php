@@ -4,121 +4,155 @@ use App\Http\Controllers\Admin;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Shop;
 use App\Http\Controllers\HomeController;
-use App\Http\Controllers\AboutController;
-use App\Http\Controllers\ContactController;
+use App\Http\Controllers\PageController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\ReviewController;
-use App\Http\Controllers\PageController;
 use Illuminate\Support\Facades\Route;
 
-// Public Routes
+/*
+|--------------------------------------------------------------------------
+| Public Routes
+|--------------------------------------------------------------------------
+*/
+
+// Landing Pages
 Route::get('/', [HomeController::class, 'index'])->name('home');
-Route::get('/about', [PageController::class, 'about'])->name('about');
-Route::get('/gallery', [PageController::class, 'gallery'])->name('gallery');
-Route::get('/contact', [PageController::class, 'contact'])->name('contact');
-Route::post('/contact', [PageController::class, 'submitContact'])->name('contact.submit');
+Route::controller(PageController::class)->group(function () {
+    Route::get('/about', 'about')->name('about');
+    Route::get('/gallery', 'gallery')->name('gallery');
+    Route::get('/contact', 'contact')->name('contact');
+    Route::post('/contact', 'submitContact')->name('contact.submit');
+});
 
-// Menu Routes (Public)
-Route::get('/menu', [Shop\MenuController::class, 'index'])->name('menu.index');
-Route::post('/menu/{menuItem}/cart', [Shop\CartController::class, 'store'])->name('cart.store');
-Route::get('/menu/{category:slug}', [Shop\MenuController::class, 'category'])->name('menu.category');
-Route::put('/cart/{cartItem}', [Shop\CartController::class, 'update'])->name('cart.update');
-Route::delete('/cart/{cartItem}', [Shop\CartController::class, 'destroy'])->name('cart.destroy');
-Route::post('/cart/add', [Shop\CartController::class, 'add'])->name('cart.add');
-Route::get('/orders', [Shop\OrderController::class, 'index'])->name('orders.index');
-Route::get('/orders/{order}', [Shop\OrderController::class, 'show'])->name('orders.show');
-Route::patch('/orders/{order}/status', [Shop\OrderController::class, 'updateStatus'])->name('orders.update-status');
-Route::get('/checkout', [Shop\CheckoutController::class, 'index'])->name('checkout.index');
-Route::post('/checkout', [Shop\CheckoutController::class, 'store'])->name('checkout.store');
-Route::delete('/cart', [Shop\CartController::class, 'clear'])->name('cart.clear');
+// Public Menu Routes
+Route::controller(Shop\MenuController::class)->group(function () {
+    Route::get('/menu', 'index')->name('menu.index');
+    Route::get('/menu/{category:slug}', 'category')->name('menu.category');
+});
 
-// Newsletter Route
-Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])->name('newsletter.subscribe');
+// Newsletter
+Route::post('/newsletter/subscribe', [NewsletterController::class, 'subscribe'])
+    ->name('newsletter.subscribe');
 
-// Authentication Routes
+/*
+|--------------------------------------------------------------------------
+| Authenticated Routes
+|--------------------------------------------------------------------------
+*/
+
 Route::middleware(['auth'])->group(function () {
-    // Dashboard Route
+    // Dashboard Redirect
     Route::get('/dashboard', function () {
         return auth()->user()->role === 'admin'
             ? redirect()->route('admin.dashboard')
             : redirect()->route('menu.index');
     })->name('dashboard');
 
-    // Profile Routes
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    // Profile Management
+    Route::controller(ProfileController::class)->group(function () {
+        Route::get('/profile', 'edit')->name('profile.edit');
+        Route::patch('/profile', 'update')->name('profile.update');
+        Route::delete('/profile', 'destroy')->name('profile.destroy');
+    });
 
-    // Reservation Routes
-    Route::get('/reservation', [ReservationController::class, 'index'])->name('reservations.index');
-    Route::get('/reservations/create', [ReservationController::class, 'create'])->name('reservations.create');
-    Route::post('/reservations', [ReservationController::class, 'store'])->name('reservations.store');
-    Route::get('/reservations/{reservation}', [ReservationController::class, 'show'])->name('reservations.show');
+    // Reservations
+    Route::controller(ReservationController::class)->group(function () {
+        Route::get('/reservation', 'index')->name('reservations.index');
+        Route::get('/reservations/create', 'create')->name('reservations.create');
+        Route::post('/reservations', 'store')->name('reservations.store');
+        Route::get('/reservations/{reservation}', 'show')->name('reservations.show');
+    });
 
-     // Cart Routes
-    // Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
-    // Route::post('/cart/{menuItem}', [CartController::class, 'store'])->name('cart.store');
-    // Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
-    // Route::put('/cart/{cartItem}', [CartController::class, 'update'])->name('cart.update');
-    // Route::delete('/cart/{cartItem}', [CartController::class, 'remove'])->name('cart.remove');
-
-    // Checkout Routes
-    // Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout.index');
-    // Route::post('/checkout', [CheckoutController::class, 'store'])->name('checkout.store');
-
-    // Order Routes
-    // Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
-    // Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-    // Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.update-status');
-
-    // Review Routes
+    // Reviews
     Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
 });
 
-// Admin Routes
-Route::middleware(['auth', 'admin'])->group(function () {
-    Route::prefix('admin')->name('admin.')->group(function () {
-        Route::get('/dashboard', [Admin\DashboardController::class, 'index'])->name('dashboard');
-        Route::resource('products', Admin\ProductController::class);
-        Route::resource('categories', Admin\CategoryController::class);
-        Route::resource('menu-items', Admin\MenuItemController::class);
-        Route::resource('orders', Admin\OrderController::class);
-        Route::patch('/orders/{order}/status', [Admin\OrderController::class, 'updateStatus'])->name('orders.update-status');
-        Route::resource('tables', Admin\TableController::class);
-        Route::patch('/tables/{table}/status', [Admin\TableController::class, 'updateStatus'])->name('tables.update-status');
-        Route::resource('bookings', Admin\BookingController::class);
-        Route::resource('users', Admin\UserController::class);
-        Route::resource('reservations', Admin\ReservationController::class);
+/*
+|--------------------------------------------------------------------------
+| Customer Routes
+|--------------------------------------------------------------------------
+*/
 
-        // Payment Routes
-        Route::get('orders/{order}/payments/create', [Admin\PaymentController::class, 'create'])->name('payments.create');
-        Route::post('orders/{order}/payments', [Admin\PaymentController::class, 'store'])->name('payments.store');
-        Route::get('payments', [Admin\PaymentController::class, 'index'])->name('payments.index');
-        Route::get('payments/{payment}', [Admin\PaymentController::class, 'show'])->name('payments.show');
-        Route::get('payments/{payment}/invoice', [Admin\PaymentController::class, 'generateInvoice'])->name('payments.invoice');
-
-        // Report Routes
-        Route::get('/reports', [Admin\ReportController::class, 'index'])->name('reports.index');
-        Route::post('/reports/generate', [Admin\ReportController::class, 'generate'])->name('reports.generate');
-
-        Route::get('/reservations/{reservation}', [Admin\ReservationController::class, 'show'])
-        ->name('reservations.show');
-        Route::patch('/reservations/{reservation}/status', [Admin\ReservationController::class, 'updateStatus'])
-        ->name('reservations.update-status');
-    });
-});
-
-// Shop Routes
 Route::middleware(['auth', 'customer'])->group(function () {
-    Route::prefix('shop')->name('shop.')->group(function () {
-        Route::get('/cart', [Shop\CartController::class, 'index'])->name('cart.index');
-        Route::post('/cart/add/{product}', [Shop\CartController::class, 'add'])->name('cart.add');
-        Route::delete('/cart/remove/{product}', [Shop\CartController::class, 'remove'])->name('cart.remove');
+    // Cart Management
+    Route::controller(Shop\CartController::class)->group(function () {
+        Route::get('/cart', 'index')->name('cart.index');
+        Route::post('/cart/{menuItem}/cart', 'store')->name('cart.store');
+        Route::put('/cart/{cartItem}', 'update')->name('cart.update');
+        Route::delete('/cart/{cartItem}', 'destroy')->name('cart.destroy');
+        Route::post('/cart/add', 'add')->name('cart.add');
+        Route::delete('/cart', 'clear')->name('cart.clear');
+    });
 
-        Route::resource('orders', Shop\OrderController::class);
-        Route::resource('bookings', Shop\BookingController::class);
+    // Checkout Process
+    Route::controller(Shop\CheckoutController::class)->group(function () {
+        Route::get('/checkout', 'index')->name('checkout.index');
+        Route::post('/checkout', 'store')->name('checkout.store');
+    });
+
+    // Customer Orders
+    Route::controller(Shop\OrderController::class)->group(function () {
+        Route::get('/orders', 'index')->name('orders.index');
+        Route::get('/orders/{order}', 'show')->name('orders.show');
+        Route::patch('/orders/{order}/status', 'updateStatus')->name('orders.update-status');
     });
 });
 
+/*
+|--------------------------------------------------------------------------
+| Admin Routes
+|--------------------------------------------------------------------------
+*/
+
+Route::middleware(['auth', 'admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        // Dashboard
+        Route::get('/dashboard', [Admin\DashboardController::class, 'index'])->name('dashboard');
+
+        // Resource Controllers
+        Route::resources([
+            'menu-items' => Admin\MenuItemController::class,
+            'categories' => Admin\CategoryController::class,
+            'orders' => Admin\OrderController::class,
+            'tables' => Admin\TableController::class,
+            'bookings' => Admin\BookingController::class,
+            'users' => Admin\UserController::class,
+            'reservations' => Admin\ReservationController::class,
+        ]);
+
+        // Table Management
+        Route::patch('/tables/{table}/status', [Admin\TableController::class, 'updateStatus'])
+            ->name('tables.update-status');
+
+        // Order Management
+        Route::patch('/orders/{order}/status', [Admin\OrderController::class, 'updateStatus'])
+            ->name('orders.update-status');
+
+        // Reservation Management
+        Route::controller(Admin\ReservationController::class)->group(function () {
+            Route::get('/reservations/{reservation}', 'show')->name('reservations.show');
+            Route::patch('/reservations/{reservation}/status', 'updateStatus')
+                ->name('reservations.update-status');
+        });
+
+        // Payment Management
+        Route::controller(Admin\PaymentController::class)->group(function () {
+            Route::get('payments', 'index')->name('payments.index');
+            Route::get('payments/{payment}', 'show')->name('payments.show');
+            Route::get('orders/{order}/payments/create', 'create')->name('payments.create');
+            Route::post('orders/{order}/payments', 'store')->name('payments.store');
+            Route::get('payments/{payment}/invoice', 'generateInvoice')->name('payments.invoice');
+        });
+
+        // Reports
+        Route::controller(Admin\ReportController::class)->group(function () {
+            Route::get('/reports', 'index')->name('reports.index');
+            Route::post('/reports/generate', 'generate')->name('reports.generate');
+        });
+    });
+
+// Authentication Routes
 require __DIR__.'/auth.php';

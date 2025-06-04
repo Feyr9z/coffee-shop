@@ -37,7 +37,7 @@
                 @auth
                     <div class="flex items-center space-x-4">
                         <!-- Cart Icon with smaller badge -->
-                        <a href="{{ route('shop.cart.index') }}" class="relative group">
+                        <a href="{{ route('cart.index') }}" class="relative group">
                             <div class="p-2 rounded-full hover:bg-coffee-50 dark:hover:bg-coffee-900/50 transition-all duration-200">
                                 <svg class="w-6 h-6 text-coffee-600 dark:text-coffee-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
