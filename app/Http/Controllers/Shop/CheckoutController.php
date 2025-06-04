@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Shop;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Table;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -15,9 +16,12 @@ class CheckoutController extends Controller
         $cartItems = auth()->user()->cartItems()->with('menuItem')->get();
 
         if ($cartItems->isEmpty()) {
-            return redirect()->route('shop.cart.index')
+            return redirect()->route('cart.index')
                         ->with('error', 'Your cart is empty');
         }
+
+        // Ambil data meja yang tersedia
+        $tables = Table::where('status', 'available')->get();
 
         // Hitung subtotal
         $subtotal = $cartItems->sum(function($item) {
@@ -36,38 +40,64 @@ class CheckoutController extends Controller
         // Ambil data user yang sedang login
         $user = auth()->user();
 
-        return view('shop.checkout.index', compact('cartItems', 'subtotal', 'tax', 'total', 'user'));
+        // Tambahkan $tables ke dalam compact()
+        return view('shop.checkout.index', compact('cartItems', 'subtotal', 'tax', 'total', 'user', 'tables'));
     }
 
-   public function store(Request $request)
+    public function store(Request $request)
     {
         try {
             DB::beginTransaction();
 
-            \Log::info('Starting checkout process', ['user_id' => auth()->id()]);
-
             $user = auth()->user();
 
-            $validated = $request->validate([
+            // Validasi dasar
+            $rules = [
+                'order_type' => 'required|in:dine-in,takeaway,delivery',
                 'phone' => 'required|string|max:20',
-                'address' => 'required|string|max:1000',
                 'notes' => 'nullable|string|max:1000',
                 'payment_method' => 'required|in:cash,transfer',
-            ]);
+            ];
 
-            \Log::info('Validation passed', $validated);
+            // Validasi khusus berdasarkan order_type
+            switch ($request->order_type) {
+                case 'dine-in':
+                    $rules['table_id'] = 'required|exists:tables,id';
+                    break;
+                case 'delivery':
+                    $rules['address'] = 'required|string|max:1000';
+                    break;
+                case 'takeaway':
+                    // Tidak perlu validasi tambahan
+                    break;
+            }
+
+            $validated = $request->validate($rules);
 
             $cartItems = $user->cartItems()->with('menuItem')->get();
 
             if ($cartItems->isEmpty()) {
-                \Log::warning('Cart is empty during checkout', ['user_id' => $user->id]);
                 return redirect()->route('shop.cart.index')
                             ->with('error', 'Your cart is empty');
             }
 
-            \Log::info('Cart items found', ['count' => $cartItems->count()]);
+            // Cek ketersediaan meja untuk dine-in
+            if ($request->order_type === 'dine-in') {
+                $table = Table::find($request->table_id);
 
-            // Calculate totals
+                if (!$table) {
+                    return back()->with('error', 'Selected table not found');
+                }
+
+                if ($table->status !== 'available') {
+                    return back()->with('error', 'Selected table is not available');
+                }
+
+                // Update status meja
+                $table->update(['status' => 'occupied']);
+            }
+
+            // Hitung total
             $subtotal = $cartItems->sum(function($item) {
                 $price = $item->menuItem->price;
                 if ($item->menuItem->discount_percentage > 0) {
@@ -80,35 +110,46 @@ class CheckoutController extends Controller
             $tax = $subtotal * 0.10;
             $total = $subtotal + $tax;
 
-            \Log::info('Calculated totals', [
-                'subtotal' => $subtotal,
-                'tax' => $tax,
-                'total' => $total
-            ]);
-
-            // Generate order number
+            // Generate nomor order
             $lastOrder = Order::latest()->first();
             $orderNumber = 'ORD-' . date('Ymd') . '-' . str_pad(($lastOrder ? intval(substr($lastOrder->order_number, -4)) + 1 : 1), 4, '0', STR_PAD_LEFT);
 
-            // Create order
-            $order = Order::create([
+            // Siapkan data order
+            $orderData = [
                 'user_id' => $user->id,
                 'order_number' => $orderNumber,
+                'order_type' => $request->order_type,
                 'customer_name' => $user->name,
                 'email' => $user->email,
                 'phone' => $request->phone,
-                'address' => $request->address,
                 'notes' => $request->notes,
                 'payment_method' => $request->payment_method,
                 'status' => 'pending',
                 'subtotal' => $subtotal,
                 'tax_amount' => $tax,
                 'total_amount' => $total,
-            ]);
+            ];
 
-            \Log::info('Order created', ['order_id' => $order->id]);
+            // Set table_id dan address berdasarkan order_type
+            switch ($request->order_type) {
+                case 'dine-in':
+                    $orderData['table_id'] = $request->table_id;
+                    $orderData['address'] = null;
+                    break;
+                case 'delivery':
+                    $orderData['table_id'] = null;
+                    $orderData['address'] = $request->address;
+                    break;
+                case 'takeaway':
+                    $orderData['table_id'] = null;
+                    $orderData['address'] = null;
+                    break;
+            }
 
-            // Create order items
+            // Buat order
+            $order = Order::create($orderData);
+
+            // Buat order items
             foreach ($cartItems as $item) {
                 $itemPrice = $item->menuItem->price;
                 $itemDiscount = $item->menuItem->discount_percentage ?? 0;
@@ -126,16 +167,10 @@ class CheckoutController extends Controller
                 ]);
             }
 
-            \Log::info('Order items created');
-
-            // Clear cart
+            // Kosongkan cart
             $user->cartItems()->delete();
 
-            \Log::info('Cart cleared');
-
             DB::commit();
-
-            \Log::info('Checkout completed successfully', ['order_id' => $order->id]);
 
             return redirect()->route('orders.show', $order)
                         ->with('success', 'Order placed successfully!');
@@ -144,9 +179,11 @@ class CheckoutController extends Controller
             DB::rollBack();
             \Log::error('Checkout Error:', [
                 'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
+                'request_data' => $request->all()
             ]);
-            return back()->with('error', 'Something went wrong! Please try again. Error: ' . $e->getMessage());
+            return back()->with('error', 'Something went wrong! Please try again. Error: ' . $e->getMessage())
+                        ->withInput();
         }
     }
 }

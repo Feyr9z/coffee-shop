@@ -18,7 +18,10 @@
                         ['route' => 'about', 'label' => 'About'],
                         ['route' => 'gallery', 'label' => 'Gallery'],
                         ['route' => 'contact', 'label' => 'Contact'],
-                        ...Auth::check() ? [['route' => 'orders.index', 'label' => 'Orders']] : []
+                        ...Auth::check() ? [
+                            ['route' => 'reservations.index', 'label' => 'Reservations'],
+                            ['route' => 'orders.index', 'label' => 'Orders']
+                        ] : []
                     ] as $link)
                         <x-nav-link :href="route($link['route'])"
                             :active="request()->routeIs($link['route'])"

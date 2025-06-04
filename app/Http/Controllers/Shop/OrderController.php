@@ -40,4 +40,25 @@ class OrderController extends Controller
 
         return back()->with('success', 'Order status updated successfully');
     }
+
+    public function cancel(Request $request, Order $order)
+    {
+        if ($order->user_id !== auth()->id()) {
+            return back()->with('error', 'Unauthorized action.');
+        }
+
+        if (!$order->canBeCancelled()) {
+            return back()->with('error', 'This order can no longer be cancelled.');
+        }
+
+        $request->validate([
+            'cancellation_reason' => 'required|string|max:500'
+        ]);
+
+        if ($order->cancel($request->cancellation_reason)) {
+            return back()->with('success', 'Order has been cancelled successfully.');
+        }
+
+        return back()->with('error', 'Unable to cancel the order. Please try again.');
+    }
 }

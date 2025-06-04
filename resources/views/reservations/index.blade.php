@@ -1,11 +1,20 @@
 <x-guest-layout>
-    <div class="py-12">
+    <div class="py-12 bg-gray-50">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900 dark:text-gray-100">
-                    <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-2xl font-bold">{{ auth()->user()->role === 'admin' ? 'All Reservations' : 'My Reservations' }}</h2>
-                        <a href="{{ route('reservations.create') }}" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+            <div class="bg-white/80 backdrop-blur-md overflow-hidden shadow-xl rounded-2xl border border-gray-100">
+                <div class="p-8">
+                    <div class="flex justify-between items-center mb-8">
+                        <div>
+                            <h2 class="text-3xl font-bold text-gray-900 mb-2 animate-fade-in-up">
+                                {{ auth()->user()->role === 'admin' ? 'All Reservations' : 'My Reservations' }}
+                            </h2>
+                            <p class="text-gray-600 animate-fade-in-up">Manage your table reservations</p>
+                        </div>
+                        <a href="{{ route('reservations.create') }}"
+                           class="inline-flex items-center px-6 py-3 border border-transparent rounded-lg shadow-sm text-base font-medium text-white bg-coffee-600 hover:bg-coffee-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coffee-500 transition-all duration-200 hover:scale-105">
+                            <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                            </svg>
                             Book Table
                         </a>
                     </div>
@@ -16,8 +25,8 @@
                         </div>
                     @endif
 
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <div class="overflow-x-auto animate-fade-in" style="animation-delay: 200ms">
+                        <table class="min-w-full divide-y divide-gray-200">
                             <thead>
                                 <tr>
                                     <th class="px-6 py-3 bg-gray-50 dark:bg-gray-800 text-left">
@@ -42,9 +51,10 @@
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
-                                @forelse ($reservations as $reservation)
-                                    <tr>
+                            <tbody class="divide-y divide-gray-200">
+                                @forelse ($reservations as $index => $reservation)
+                                    <tr class="hover:bg-gray-50/50 transition-colors duration-200 animate-fade-in"
+                                        style="animation-delay: {{ ($index + 3) * 100 }}ms">
                                         <td class="px-6 py-4 whitespace-nowrap">
                                             <div class="text-sm text-gray-900 dark:text-gray-300">{{ $reservation->formatted_date }}</div>
                                             <div class="text-sm text-gray-500 dark:text-gray-400">{{ $reservation->formatted_time }}</div>
@@ -91,8 +101,15 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="{{ auth()->user()->role === 'admin' ? '6' : '5' }}" class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
-                                            No reservations found.
+                                        <td colspan="{{ auth()->user()->role === 'admin' ? '6' : '5' }}" class="px-6 py-12 text-center">
+                                            <div class="flex flex-col items-center">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mb-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                                                </svg>
+                                                <span class="block text-sm text-gray-500 dark:text-gray-400">
+                                                    No reservations found.
+                                                </span>
+                                            </div>
                                         </td>
                                     </tr>
                                 @endforelse
@@ -100,7 +117,7 @@
                         </table>
                     </div>
 
-                    <div class="mt-4">
+                    <div class="mt-6">
                         {{ $reservations->links() }}
                     </div>
                 </div>

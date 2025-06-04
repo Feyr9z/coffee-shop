@@ -1,25 +1,32 @@
 <x-guest-layout>
     <!-- Hero Section -->
-    <section class="relative h-screen flex items-center">
-        <!-- Background Image -->
+    <section class="relative min-h-screen flex items-center overflow-hidden">
         <div class="absolute inset-0">
-            <img src="{{ asset('images/hero-bg.jpg') }}" alt="Coffee Shop img" class="w-full h-full object-cover">
-            <div class="absolute inset-0 bg-black opacity-50"></div>
+            <img src="{{ asset('images/hero-bg.jpg') }}" alt="Coffee Shop"
+                 class="w-full h-full object-cover transform scale-105 animate-ken-burns">
+            <div class="absolute inset-0 bg-gradient-to-b from-black/70 to-black/50"></div>
         </div>
 
-        <!-- Content -->
         <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center">
-                <h1 class="text-4xl font-bold tracking-tight text-white sm:text-5xl md:text-6xl">
-                    Welcome to Coffee House
+                <h1 class="text-5xl md:text-7xl font-bold text-white mb-6 animate-fade-in-up">
+                    Welcome to <span class="text-[#C8A27A]">Coffee House</span>
                 </h1>
-                <p class="mt-6 max-w-2xl mx-auto text-xl text-gray-300">
+                <p class="mt-6 max-w-2xl mx-auto text-xl text-gray-200 animate-fade-in-up-delay">
                     Experience the perfect blend of artisanal coffee and cozy ambiance
                 </p>
-                <div class="mt-10 flex justify-center gap-4">
+                <div class="mt-10 flex flex-col sm:flex-row justify-center gap-4 animate-fade-in-up-delay-2">
                     <a href="{{ route('menu.index') }}"
-                       class="rounded-md bg-[#C8A27A] px-6 py-3 text-lg font-semibold text-white shadow-sm hover:bg-[#B89165] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#C8A27A]">
-                        View Menu
+                       class="group relative inline-flex items-center justify-center px-8 py-4 text-lg font-semibold text-white bg-[#C8A27A] rounded-full overflow-hidden transition-all duration-300 ease-out hover:bg-[#B89165] hover:scale-105">
+                        <span class="absolute inset-0 bg-gradient-to-r from-[#C8A27A] to-[#B89165] opacity-0 group-hover:opacity-100 transition-opacity"></span>
+                        <span class="relative flex items-center">
+                            Explore Menu
+                            <svg class="w-5 h-5 ml-2 -mr-1 transition-transform group-hover:translate-x-1" fill="none"
+                                 stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+                            </svg>
+                        </span>
                     </a>
                     @auth
                         <a href="{{ route('reservations.index') }}"
@@ -28,17 +35,31 @@
                         </a>
                     @else
                         <a href="{{ route('login') }}"
-                           class="rounded-md bg-white px-6 py-3 text-lg font-semibold text-gray-900 shadow-sm hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-white">
-                            Sign In
+                           class="group inline-flex items-center justify-center px-8 py-4 text-lg font-semibold text-gray-900 bg-white rounded-full transition-all duration-300 ease-out hover:bg-gray-100 hover:scale-105">
+                            <span class="flex items-center">
+                                Sign In
+                                <svg class="w-5 h-5 ml-2 transition-transform group-hover:translate-x-1" fill="none"
+                                     stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                          d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+                                </svg>
+                            </span>
                         </a>
                     @endauth
                 </div>
             </div>
         </div>
+
+        <!-- Scroll Indicator -->
+        <div class="absolute bottom-10 left-1/2 transform -translate-x-1/2 animate-bounce">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+            </svg>
+        </div>
     </section>
 
     <!-- Featured Products -->
-    <section class="py-16 bg-white">
+    <section class="py-24 bg-white">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center">
                 <h2 class="text-3xl font-bold text-gray-900">Featured Products</h2>

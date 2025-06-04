@@ -96,6 +96,7 @@ Route::middleware(['auth', 'customer'])->group(function () {
         Route::get('/orders', 'index')->name('orders.index');
         Route::get('/orders/{order}', 'show')->name('orders.show');
         Route::patch('/orders/{order}/status', 'updateStatus')->name('orders.update-status');
+        Route::post('/orders/{order}/cancel', 'cancel')->name('orders.cancel');
     });
 });
 
