@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Shop;
 
+use App\Http\Controllers\Controller;
 use App\Models\Table;
 use App\Models\Reservation;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class ReservationController extends Controller
                 ->paginate(10);
         }
 
-        return view('reservations.index', compact('reservations'));
+        return view('shop.reservations.index', compact('reservations'));
     }
 
     public function create()
@@ -45,7 +46,7 @@ class ReservationController extends Controller
         // Cek next available jika tidak ada meja
         $nextAvailable = $tables->isEmpty() ? $this->findNextAvailable(4) : null;
 
-        return view('reservations.create', compact('tables', 'timeSlots', 'nextAvailable'));
+        return view('shop.reservations.create', compact('tables', 'timeSlots', 'nextAvailable'));
     }
 
     public function store(Request $request)
@@ -147,6 +148,6 @@ class ReservationController extends Controller
 
     public function show(Reservation $reservation)
     {
-        return view('reservations.show', compact('reservation'));
+        return view('shop.reservations.show', compact('reservation'));
     }
 }

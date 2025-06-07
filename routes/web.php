@@ -56,14 +56,6 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('/profile', 'destroy')->name('profile.destroy');
     });
 
-    // Reservations
-    Route::controller(ReservationController::class)->group(function () {
-        Route::get('/reservation', 'index')->name('reservations.index');
-        Route::get('/reservations/create', 'create')->name('reservations.create');
-        Route::post('/reservations', 'store')->name('reservations.store');
-        Route::get('/reservations/{reservation}', 'show')->name('reservations.show');
-    });
-
     // Reviews
     Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
 });
@@ -97,6 +89,14 @@ Route::middleware(['auth', 'customer'])->group(function () {
         Route::get('/orders/{order}', 'show')->name('orders.show');
         Route::patch('/orders/{order}/status', 'updateStatus')->name('orders.update-status');
         Route::post('/orders/{order}/cancel', 'cancel')->name('orders.cancel');
+    });
+
+     // Reservations
+    Route::controller(Shop\ReservationController::class)->group(function () {
+        Route::get('/reservation', 'index')->name('reservations.index');
+        Route::get('/reservations/create', 'create')->name('reservations.create');
+        Route::post('/reservations', 'store')->name('reservations.store');
+        Route::get('/reservations/{reservation}', 'show')->name('reservations.show');
     });
 });
 
