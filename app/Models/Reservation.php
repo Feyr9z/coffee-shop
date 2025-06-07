@@ -4,18 +4,16 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Carbon\Carbon;
 
 class Reservation extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory;
 
     protected $fillable = [
         'user_id',
         'table_id',
         'customer_name',
-        'customer_phone',
         'customer_email',
         'date',
         'time',
@@ -29,9 +27,15 @@ class Reservation extends Model
     protected $casts = [
         'date' => 'date',
         'time' => 'datetime',
-        'guest_count' => 'integer'
     ];
 
+    protected $appends = [
+        'formatted_date',
+        'formatted_time',
+        'status_badge'
+    ];
+
+    // Relationships
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -52,9 +56,10 @@ class Reservation extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    // Accessors
     public function getFormattedDateAttribute()
     {
-        return $this->date->format('l, F j, Y');
+        return Carbon::parse($this->date)->format('l, F j, Y');
     }
 
     public function getFormattedTimeAttribute()
@@ -66,65 +71,64 @@ class Reservation extends Model
     {
         return match($this->status) {
             'confirmed' => 'bg-green-100 text-green-800',
+            'pending' => 'bg-yellow-100 text-yellow-800',
             'cancelled' => 'bg-red-100 text-red-800',
             'completed' => 'bg-blue-100 text-blue-800',
-            'pending' => 'bg-yellow-100 text-yellow-800',
-            default => 'bg-gray-100 text-gray-800',
+            default => 'bg-gray-100 text-gray-800'
         };
     }
 
-    protected static function boot()
+    // Methods
+    public function canBeCancelled(): bool
     {
-        parent::boot();
+        if (!in_array($this->status, ['pending', 'confirmed'])) {
+            return false;
+        }
 
-        static::creating(function ($reservation) {
-            if (auth()->check()) {
-                $reservation->created_by = auth()->id();
-                $reservation->updated_by = auth()->id();
-            }
-        });
+        $reservationDateTime = Carbon::parse($this->date->format('Y-m-d') . ' ' . $this->time->format('H:i:s'));
 
-        static::updating(function ($reservation) {
-            if (auth()->check()) {
-                $reservation->updated_by = auth()->id();
-            }
-        });
+        // Can't cancel if reservation time has passed
+        if ($reservationDateTime->isPast()) {
+            return false;
+        }
+
+        // Can only cancel if more than 2 hours before reservation
+        return $reservationDateTime->diffInHours(now()) >= 2;
     }
 
-    // Scope untuk reservasi aktif
-    public function scopeActive($query)
+    public function scopePending($query)
+    {
+        return $query->where('status', 'pending');
+    }
+
+    public function scopeConfirmed($query)
+    {
+        return $query->where('status', 'confirmed');
+    }
+
+    public function scopeCancelled($query)
+    {
+        return $query->where('status', 'cancelled');
+    }
+
+    public function scopeCompleted($query)
+    {
+        return $query->where('status', 'completed');
+    }
+
+    public function scopeUpcoming($query)
     {
         return $query->whereIn('status', ['pending', 'confirmed'])
-                    ->where('date', '>=', now()->startOfDay());
+            ->where('date', '>=', now()->toDateString());
     }
 
-    // Scope untuk reservasi hari ini
     public function scopeToday($query)
     {
         return $query->whereDate('date', now()->toDateString());
     }
 
-    // Scope untuk reservasi yang akan datang
-    public function scopeUpcoming($query)
+    public function scopeForUser($query, $userId)
     {
-        return $query->where('date', '>', now()->toDateString())
-                    ->orWhere(function($q) {
-                        $q->whereDate('date', now()->toDateString())
-                          ->where('time', '>', now()->toTimeString());
-                    });
-    }
-
-    // Method untuk cek apakah reservasi bisa dibatalkan
-    public function canBeCancelled()
-    {
-        return in_array($this->status, ['pending', 'confirmed']) &&
-               $this->date->isAfter(now());
-    }
-
-    // Method untuk cek apakah reservasi sudah lewat
-    public function isPast()
-    {
-        return $this->date->isPast() ||
-               ($this->date->isToday() && Carbon::parse($this->time)->isPast());
+        return $query->where('user_id', $userId);
     }
 }

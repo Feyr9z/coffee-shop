@@ -97,6 +97,7 @@ Route::middleware(['auth', 'customer'])->group(function () {
         Route::get('/reservations/create', 'create')->name('reservations.create');
         Route::post('/reservations', 'store')->name('reservations.store');
         Route::get('/reservations/{reservation}', 'show')->name('reservations.show');
+        Route::patch('reservations/{reservation}/cancel', 'cancel')->name('reservations.cancel');
     });
 });
 

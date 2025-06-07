@@ -150,4 +150,31 @@ class ReservationController extends Controller
     {
         return view('shop.reservations.show', compact('reservation'));
     }
+
+    public function cancel(Reservation $reservation)
+    {
+        // Check if user owns this reservation
+        if ($reservation->user_id !== auth()->id()) {
+            abort(403, 'You are not authorized to cancel this reservation.');
+        }
+
+        // Check if reservation can be cancelled (not already cancelled or completed)
+        if (!$reservation->canBeCancelled()) {
+            return back()->with('error', 'This reservation cannot be cancelled.');
+        }
+
+        // Update reservation status
+        $reservation->update([
+            'status' => 'cancelled',
+            'updated_by' => auth()->id()
+        ]);
+
+        // Update table availability
+        $reservation->table->update([
+            'status' => 'available'
+        ]);
+
+        return redirect()->route('reservations.index')
+            ->with('success', 'Reservation has been cancelled successfully.');
+    }
 }
