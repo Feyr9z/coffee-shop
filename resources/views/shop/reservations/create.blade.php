@@ -224,22 +224,44 @@
                 // Validate date
                 const selectedDate = new Date(dateInput.value);
                 const now = new Date();
+                const minDateTime = new Date(now.getTime() + (4 * 60 * 60 * 1000)); // Now + 4 hours
+
                 if (selectedDate < now && selectedDate.toDateString() !== now.toDateString()) {
                     errors.push('Please select a date from today onwards');
                     isValid = false;
                 }
 
                 // Validate time
-                if (selectedDate.toDateString() === now.toDateString()) {
-                    const currentHour = now.getHours();
-                    const currentMinutes = now.getMinutes();
-                    const [hours, minutes] = timeSelect.value.split(':');
+                const [hours, minutes] = timeSelect.value.split(':');
+                const selectedDateTime = new Date(selectedDate);
+                selectedDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
 
-                    if (parseInt(hours) < currentHour ||
-                        (parseInt(hours) === currentHour && parseInt(minutes) <= currentMinutes)) {
-                        errors.push('Please select a future time for today\'s reservations');
-                        isValid = false;
-                    }
+                const minimumDateTime = new Date(now.getTime() + (4 * 60 * 60 * 1000)); // Now + 4 hours
+
+                if (selectedDateTime < minimumDateTime) {
+                    errors.push('Reservations must be made at least 4 hours in advance');
+                    isValid = false;
+                }
+
+                // Validate closing time (10 PM)
+                const closingTime = new Date(selectedDate);
+                closingTime.setHours(22, 0, 0, 0);
+                if (selectedDateTime > closingTime) {
+                    errors.push('Reservations cannot be made after closing time (10 PM)');
+                    isValid = false;
+                }
+
+                // Enhanced time validation with 4-hour advance booking requirement
+                const selectedDateTime = new Date(selectedDate);
+                const [hours, minutes] = timeSelect.value.split(':');
+                selectedDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+
+                const minBookingTime = new Date();
+                minBookingTime.setHours(minBookingTime.getHours() + 4); // Add 4 hours to current time
+
+                if (selectedDateTime < minBookingTime) {
+                    errors.push('Reservations must be made at least 4 hours in advance');
+                    isValid = false;
                 }
 
                 // Validate guests
@@ -264,6 +286,31 @@
 
                 return isValid;
             }
+
+            // Add an event listener to refresh time slots when date changes
+            dateInput.addEventListener('change', async function() {
+                try {
+                    const response = await fetch(`/reservations/time-slots?date=${this.value}`);
+                    const slots = await response.json();
+
+                    timeSelect.innerHTML = '';
+
+                    if (Object.keys(slots).length === 0) {
+                        timeSelect.innerHTML = '<option value="">No available time slots</option>';
+                        timeSelect.disabled = true;
+                    } else {
+                        timeSelect.disabled = false;
+                        Object.entries(slots).forEach(([value, label]) => {
+                            const option = new Option(label, value);
+                            timeSelect.add(option);
+                        });
+                    }
+
+                    validateForm();
+                } catch (error) {
+                    console.error('Error fetching time slots:', error);
+                }
+            });
 
             // Prevent form submission if validation fails
             form.addEventListener('submit', function(e) {

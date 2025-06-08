@@ -32,15 +32,16 @@ class ReservationController extends Controller
         return view('shop.reservations.index', compact('reservations'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
         // Ambil meja yang tersedia
         $tables = Table::where('status', 'available')
             ->orderBy('capacity')
             ->get();
 
-        // Generate time slots
-        $timeSlots = $this->generateTimeSlots();
+        // Generate time slots dengan tanggal yang dipilih
+        $selectedDate = $request->filled('date') ? $request->date : now()->toDateString();
+        $timeSlots = $this->generateTimeSlots($selectedDate);
 
         // Cek next available jika tidak ada meja
         $nextAvailable = $tables->isEmpty() ? $this->findNextAvailable(4) : null;
@@ -55,13 +56,41 @@ class ReservationController extends Controller
 
         $validated = $request->validate([
             'table_id' => 'required|exists:tables,id',
-            'date' => 'required|date|after_or_equal:today',
-            'time' => 'required',
+            'date' => [
+                'required',
+                'date',
+                'after_or_equal:today',
+            ],
+            'time' => [
+                'required',
+                function ($attribute, $value, $fail) use ($request) {
+                    try {
+                        $reservationDateTime = Carbon::parse($request->date . ' ' . $value);
+                        $minDateTime = Carbon::now()->addHours(4);
+                        $maxDateTime = Carbon::parse($request->date)->setTime(22, 0); // 10 PM closing time
+
+                        if ($reservationDateTime->lt($minDateTime)) {
+                            $fail('Reservations must be made at least 4 hours in advance.');
+                        }
+
+                        if ($reservationDateTime->gt($maxDateTime)) {
+                            $fail('Reservations cannot be made after closing time (10 PM).');
+                        }
+
+                        // Validate 30-minute intervals
+                        if ($reservationDateTime->minute % 30 !== 0) {
+                            $fail('Reservation time must be in 30-minute intervals.');
+                        }
+                    } catch (\Exception $e) {
+                        $fail('Invalid reservation time.');
+                    }
+                }
+            ],
             'guests' => [
                 'required',
                 'integer',
                 'min:1',
-                'max:'.$table->capacity // Validasi sesuai kapasitas meja
+                'max:'.$table->capacity
             ],
             'notes' => 'nullable|string'
         ], [
@@ -130,14 +159,47 @@ class ReservationController extends Controller
         }
     }
 
-    private function generateTimeSlots()
+    private function generateTimeSlots($date = null)
     {
         $slots = [];
-        $start = Carbon::createFromTime(10, 0); // Buka jam 10
-        $end = Carbon::createFromTime(22, 0);   // Tutup jam 22
+        $start = Carbon::createFromTime(10, 0); // Opening time (10 AM)
+        $end = Carbon::createFromTime(22, 0);   // Closing time (10 PM)
 
+        // Get current time and selected date
+        $now = Carbon::now();
+        $selectedDate = $date ? Carbon::parse($date) : $now->copy();
+
+        if ($selectedDate->isToday()) {
+            // Add 4 hours to current time
+            $minTime = $now->copy()->addHours(4);
+
+            // If minimum time is already past closing time, return empty slots
+            if ($minTime->greaterThan($end)) {
+                return [];
+            }
+
+            // Round up to next 30-minute interval
+            $minutes = $minTime->minute;
+            if ($minutes > 0 && $minutes <= 30) {
+                $minTime->minute(30);
+            } else if ($minutes > 30) {
+                $minTime->addHour()->minute(0);
+            }
+
+            // Set start time to the calculated minimum time
+            $start = $minTime;
+        } else if ($selectedDate->isFuture()) {
+            // For future dates, show all slots from opening to closing
+            $start = Carbon::createFromTime(10, 0);
+        } else {
+            // For past dates, return empty slots
+            return [];
+        }
+
+        // Generate time slots
         while ($start <= $end) {
-            $slots[$start->format('H:i')] = $start->format('g:i A');
+            $timeStr = $start->format('H:i');
+            $slots[$timeStr] = $start->format('g:i A');
             $start->addMinutes(30);
         }
 
@@ -207,5 +269,14 @@ class ReservationController extends Controller
 
         return redirect()->route('reservations.index')
             ->with('success', 'Reservation has been cancelled successfully.');
+    }
+
+    public function getTimeSlots(Request $request)
+    {
+        $date = $request->filled('date')
+            ? Carbon::parse($request->date)
+            : Carbon::today();
+
+        return response()->json($this->generateTimeSlots($date));
     }
 }
