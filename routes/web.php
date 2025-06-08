@@ -93,7 +93,7 @@ Route::middleware(['auth', 'customer'])->group(function () {
 
      // Reservations
     Route::controller(Shop\ReservationController::class)->group(function () {
-        Route::get('/reservation', 'index')->name('reservations.index');
+        Route::get('/reservations', 'index')->name('reservations.index');
         Route::get('/reservations/create', 'create')->name('reservations.create');
         Route::post('/reservations', 'store')->name('reservations.store');
         Route::get('/reservations/{reservation}', 'show')->name('reservations.show');

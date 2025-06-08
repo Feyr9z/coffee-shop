@@ -50,55 +50,78 @@ class ReservationController extends Controller
 
     public function store(Request $request)
     {
+        // Get table first for capacity validation
+        $table = Table::findOrFail($request->table_id);
+
         $validated = $request->validate([
             'table_id' => 'required|exists:tables,id',
             'date' => 'required|date|after_or_equal:today',
             'time' => 'required',
-            'guests' => 'required|integer|min:1|max:8',
+            'guests' => [
+                'required',
+                'integer',
+                'min:1',
+                'max:'.$table->capacity // Validasi sesuai kapasitas meja
+            ],
             'notes' => 'nullable|string'
+        ], [
+            'guests.max' => 'The number of guests cannot exceed the table capacity of '.$table->capacity.' persons.'
         ]);
 
+        // Format waktu dengan benar
+        $timeFormatted = Carbon::createFromFormat('H:i', $validated['time'])->format('H:i:s');
+
         // Cek ketersediaan meja
-        $table = Table::find($validated['table_id']);
         $isAvailable = !Reservation::where('table_id', $table->id)
             ->where('date', $validated['date'])
-            ->where('time', $validated['time'])
+            ->where('time', $timeFormatted)
             ->whereIn('status', ['pending', 'confirmed'])
             ->exists();
 
         if (!$isAvailable) {
             return back()
-                ->withErrors(['table_id' => 'This table is no longer available.'])
+                ->withErrors(['table_id' => 'This table is no longer available for the selected time.'])
                 ->withInput();
         }
 
-        // Format waktu dengan benar sebelum disimpan
-        $timeFormatted = Carbon::parse($validated['time'])->format('H:i:s');
+        try {
+            // Mulai transaction untuk memastikan semua operasi berhasil
+            \DB::beginTransaction();
 
-        // Get authenticated user
-        $user = auth()->user();
+            // Get authenticated user
+            $user = auth()->user();
 
-        // Buat reservasi
-        $reservation = Reservation::create([
-            'user_id' => $user->id,
-            'table_id' => $validated['table_id'],
-            'customer_name' => $user->name, // Tambahkan nama customer dari user yang login
-            'customer_email' => $user->email, // Tambahkan email customer dari user yang login
-            'date' => $validated['date'],
-            'time' => $validated['time'],
-            'guest_count' => $validated['guests'],
-            'notes' => $validated['notes'],
-            'status' => 'pending',
-            'created_by' => $user->id,
-            'updated_by' => $user->id
-        ]);
+            // Buat reservasi
+            $reservation = Reservation::create([
+                'user_id' => $user->id,
+                'table_id' => $validated['table_id'],
+                'customer_name' => $user->name,
+                'customer_email' => $user->email,
+                'date' => $validated['date'],
+                'time' => $timeFormatted, // Gunakan format waktu yang sudah diformat
+                'guest_count' => $validated['guests'],
+                'notes' => $validated['notes'],
+                'status' => 'pending',
+                'created_by' => $user->id,
+                'updated_by' => $user->id
+            ]);
 
-        // Update status meja
-        $table->update(['status' => 'reserved']);
+            // Update status meja hanya jika reservasi berhasil dibuat
+            $table->update(['status' => 'reserved']);
 
-        return redirect()
-            ->route('reservations.show', $reservation)
-            ->with('success', 'Reservation created successfully! Please wait for confirmation.');
+            \DB::commit();
+
+            return redirect()
+                ->route('reservations.show', $reservation)
+                ->with('success', 'Reservation created successfully! Please wait for confirmation.');
+
+        } catch (\Exception $e) {
+            \DB::rollBack();
+
+            return back()
+                ->withInput()
+                ->withErrors(['error' => 'Failed to create reservation. Please try again.']);
+        }
     }
 
     private function generateTimeSlots()

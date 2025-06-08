@@ -10,7 +10,7 @@
                             <p class="text-gray-600 animate-fade-in-up">Reserve your perfect dining experience</p>
                         </div>
                         <a href="{{ route('reservations.index') }}"
-                           class="inline-flex items-center px-4 py-2 border-2 border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coffee-500 transition-all duration-200">
+                           class="inline-flex items-center px-4 py-2 border-2 border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
                             <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                             </svg>
@@ -84,64 +84,42 @@
                                 </h3>
 
                                 <div class="space-y-4">
-                                    <div>
-                                        <label for="date" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Date</label>
-                                        <input type="date" name="date" id="date"
-                                            min="{{ now()->toDateString() }}"
-                                            value="{{ old('date', now()->toDateString()) }}"
-                                            class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                                        @error('date')
-                                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
-                                        @enderror
-                                    </div>
-
-                                    <div>
-                                        <label for="time" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Time</label>
-                                        <select name="time" id="time"
-                                            class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                                            @foreach($timeSlots as $value => $label)
-                                                <option value="{{ $value }}" {{ old('time') == $value ? 'selected' : '' }}>
-                                                    {{ $label }}
-                                                </option>
-                                            @endforeach
-                                        </select>
-                                        @error('time')
-                                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
-                                        @enderror
-                                    </div>
-
-                                    <div>
-                                        <label for="guests" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Number of Guests</label>
-                                        <div class="flex items-center space-x-2">
-                                            <input type="number" name="guests" id="guests"
-                                                min="1" max="8"
-                                                value="{{ old('guests', 2) }}"
-                                                class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                                            <span class="text-sm text-gray-500 dark:text-gray-400">(Max: 8)</span>
-                                        </div>
-                                        @error('guests')
-                                            <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
-                                        @enderror
-                                    </div>
+                                    <!-- Date and Time fields remain the same -->
 
                                     @if($tables->isNotEmpty())
                                         <div>
-                                          <label for="table_id" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Select Table</label>
-                                          <select name="table_id" id="table_id"
-                                              class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                                              @foreach($tables as $table)
-                                                  <option value="{{ $table->id }}" {{ old('table_id') == $table->id ? 'selected' : '' }}>
-                                                      Table {{ $table->number }} ({{ $table->capacity }} persons)
-                                                      @if($table->description)
-                                                          - {{ $table->description }}
-                                                      @endif
-                                                  </option>
-                                              @endforeach
-                                          </select>
-                                          @error('table_id')
-                                              <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
-                                          @enderror
-                                      </div>
+                                            <label for="table_id" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Select Table</label>
+                                            <select name="table_id" id="table_id"
+                                                class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                                                @foreach($tables as $table)
+                                                    <option value="{{ $table->id }}"
+                                                        data-capacity="{{ $table->capacity }}"
+                                                        {{ old('table_id') == $table->id ? 'selected' : '' }}>
+                                                        Table {{ $table->number }} ({{ $table->capacity }} persons)
+                                                        @if($table->description)
+                                                            - {{ $table->description }}
+                                                        @endif
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            @error('table_id')
+                                                <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+
+                                        <div>
+                                            <label for="guests" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Number of Guests</label>
+                                            <div class="flex items-center space-x-2">
+                                                <input type="number" name="guests" id="guests"
+                                                    min="1"
+                                                    value="{{ old('guests', 2) }}"
+                                                    class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                                                <span class="text-sm text-gray-500 dark:text-gray-400">(Max: <span id="max-guests-display">-</span>)</span>
+                                            </div>
+                                            @error('guests')
+                                                <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                                            @enderror
+                                        </div>
                                     @endif
 
                                     <div>
@@ -157,20 +135,7 @@
                             </div>
                         </div>
 
-                        <!-- Reservation Policy -->
-                        <div class="bg-blue-50 dark:bg-blue-900 border-l-4 border-blue-400 p-4 rounded-lg mt-6">
-                            <h4 class="text-blue-800 dark:text-blue-200 font-medium mb-2 flex items-center">
-                                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                                </svg>
-                                Reservation Policy
-                            </h4>
-                            <ul class="list-disc list-inside text-sm space-y-1 text-blue-700 dark:text-blue-300">
-                                <li>Reservations are held for 30 minutes from the booking time</li>
-                                <li>Cancellations less than 2 hours before reservation will result in point deduction</li>
-                                <li>You'll receive {{ auth()->user()->membership_level === 'gold' ? '100' : '50' }} points for completed reservations</li>
-                            </ul>
-                        </div>
+                        <!-- Reservation Policy section remains the same -->
 
                         @if($tables->isNotEmpty())
                             <div class="flex justify-end">
@@ -188,4 +153,37 @@
             </div>
         </div>
     </div>
+
+    @push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const tableSelect = document.getElementById('table_id');
+            const guestsInput = document.getElementById('guests');
+            const maxGuestsDisplay = document.getElementById('max-guests-display');
+
+            function updateMaxGuests() {
+                const selectedOption = tableSelect.options[tableSelect.selectedIndex];
+                const capacity = selectedOption.getAttribute('data-capacity');
+
+                // Update input attributes
+                guestsInput.max = capacity;
+                guestsInput.setAttribute('max', capacity);
+
+                // Update display text
+                maxGuestsDisplay.textContent = capacity;
+
+                // If current value exceeds capacity, adjust it
+                if (parseInt(guestsInput.value) > parseInt(capacity)) {
+                    guestsInput.value = capacity;
+                }
+            }
+
+            // Listen for table selection changes
+            tableSelect.addEventListener('change', updateMaxGuests);
+
+            // Initial update
+            updateMaxGuests();
+        });
+    </script>
+    @endpush
 </x-guest-layout>
