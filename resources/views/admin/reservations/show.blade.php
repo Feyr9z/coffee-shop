@@ -42,6 +42,23 @@
                     </div>
                     @endif
 
+                    @if($reservation->status === 'completed')
+                    <div class="mb-4 bg-blue-50 border-l-4 border-blue-400 p-4">
+                        <div class="flex">
+                            <div class="flex-shrink-0">
+                                <svg class="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+                                </svg>
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm text-blue-700">
+                                    This reservation has been completed and cannot be modified.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    @endif
+
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                         <!-- Customer Information -->
                         <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-6">
@@ -95,27 +112,31 @@
                                     <dd>
                                         <form action="{{ route('admin.reservations.update-status', $reservation) }}"
                                               method="POST"
+                                              id="statusForm"
                                               class="inline-flex items-center">
                                             @csrf
                                             @method('PATCH')
+                                            <input type="hidden" name="confirmed" value="0" id="confirmInput">
                                             <select name="status"
-                                                  onchange="this.form.submit()"
+                                                  {{ $reservation->status === 'completed' ? 'disabled' : '' }}
+                                                  onchange="handleStatusChange(this)"
                                                   class="text-sm rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 {{ $reservation->status_badge }}">
 
                                                   <option value="pending"
                                                       {{ $reservation->status === 'pending' ? 'selected' : '' }}
-                                                      {{ $reservation->cancelled_by_customer ? 'disabled' : '' }}>
+                                                      {{ $reservation->cancelled_by_customer || $reservation->status === 'completed' ? 'disabled' : '' }}>
                                                       Pending
                                                   </option>
 
                                                   <option value="confirmed"
                                                       {{ $reservation->status === 'confirmed' ? 'selected' : '' }}
-                                                      {{ $reservation->cancelled_by_customer ? 'disabled' : '' }}>
+                                                      {{ $reservation->cancelled_by_customer || $reservation->status === 'completed' ? 'disabled' : '' }}>
                                                       Confirmed
                                                   </option>
 
                                                   <option value="cancelled"
-                                                      {{ $reservation->status === 'cancelled' ? 'selected' : '' }}>
+                                                      {{ $reservation->status === 'cancelled' ? 'selected' : '' }}
+                                                      {{ $reservation->status === 'completed' ? 'disabled' : '' }}>
                                                       Cancelled
                                                   </option>
 
@@ -123,7 +144,7 @@
                                                       {{ $reservation->status === 'completed' ? 'selected' : '' }}>
                                                       Completed
                                                   </option>
-                                              </select>
+                                            </select>
                                         </form>
                                     </dd>
                                 </div>
@@ -199,29 +220,67 @@
         </div>
     </div>
     @push('scripts')
-      <script>
-          document.addEventListener('DOMContentLoaded', function() {
-              const statusSelect = document.querySelector('select[name="status"]');
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const statusSelect = document.querySelector('select[name="status"]');
+            const form = document.getElementById('statusForm');
+            const confirmInput = document.getElementById('confirmInput');
+            const currentStatus = '{{ $reservation->status }}';
 
-              // Jika status saat ini adalah cancelled dan dibatalkan oleh customer
-              @if($reservation->cancelled_by_customer)
-                  // Disable opsi pending dan confirmed
-                  Array.from(statusSelect.options).forEach(option => {
-                      if(['pending', 'confirmed'].includes(option.value)) {
-                          option.disabled = true;
-                      }
-                  });
+            // Function to handle status changes
+            window.handleStatusChange = function(select) {
+                const newStatus = select.value;
 
-                  // Tambahkan pesan warning jika mencoba memilih opsi yang disabled
-                  statusSelect.addEventListener('change', function(e) {
-                      if(['pending', 'confirmed'].includes(this.value)) {
-                          e.preventDefault();
-                          alert('Cannot change status to pending or confirmed for a reservation cancelled by customer.');
-                          this.value = 'cancelled'; // Reset ke cancelled
-                      }
-                  });
-              @endif
-          });
-      </script>
-      @endpush
+                // Prevent changes if status is completed
+                if (currentStatus === 'completed') {
+                    alert('Cannot modify a completed reservation.');
+                    select.value = currentStatus;
+                    return false;
+                }
+
+                // If changing to completed status, show confirmation
+                if (newStatus === 'completed' && currentStatus !== 'completed') {
+                    const confirmed = confirm(
+                        'Are you sure you want to mark this reservation as completed?\n' +
+                        'This action cannot be undone and the reservation cannot be modified after completion.'
+                    );
+
+                    if (confirmed) {
+                        confirmInput.value = "1";
+                        form.submit();
+                    } else {
+                        select.value = currentStatus;
+                        return false;
+                    }
+                } else {
+                    form.submit();
+                }
+            };
+
+            // Handle cancelled by customer restrictions
+            @if($reservation->cancelled_by_customer)
+                Array.from(statusSelect.options).forEach(option => {
+                    if(['pending', 'confirmed'].includes(option.value)) {
+                        option.disabled = true;
+                    }
+                });
+
+                statusSelect.addEventListener('change', function(e) {
+                    if(['pending', 'confirmed'].includes(this.value)) {
+                        e.preventDefault();
+                        alert('Cannot change status to pending or confirmed for a reservation cancelled by customer.');
+                        this.value = 'cancelled';
+                    }
+                });
+            @endif
+
+            // Disable all options if status is completed
+            @if($reservation->status === 'completed')
+                Array.from(statusSelect.options).forEach(option => {
+                    option.disabled = true;
+                });
+            @endif
+        });
+    </script>
+    @endpush
 </x-admin-layout>

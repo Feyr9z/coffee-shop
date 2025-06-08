@@ -88,10 +88,23 @@ class ReservationController extends Controller
             'status' => 'required|in:pending,confirmed,cancelled,completed'
         ]);
 
+        // Cek jika status sudah completed
+        if ($reservation->status === 'completed') {
+            return back()->with('error', 'Cannot modify a completed reservation.');
+        }
+
         // Cek apakah reservasi telah dibatalkan oleh customer
         if ($reservation->cancelled_by_customer) {
             if (in_array($validated['status'], ['pending', 'confirmed'])) {
                 return back()->with('error', 'Cannot change status to pending or confirmed for a reservation cancelled by customer.');
+            }
+        }
+
+        // Konfirmasi jika status diubah ke completed
+        if ($validated['status'] === 'completed' && $reservation->status !== 'completed') {
+            // Konfirmasi akan ditangani di JavaScript
+            if (!$request->has('confirmed')) {
+                return back()->with('confirm-status', true);
             }
         }
 
