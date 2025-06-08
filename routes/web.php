@@ -126,8 +126,10 @@ Route::middleware(['auth', 'admin'])
         ]);
 
         // Table Management
-        Route::patch('/tables/{table}/status', [Admin\TableController::class, 'updateStatus'])
-            ->name('tables.update-status');
+        Route::controller(Admin\TableController::class)->group(function () {
+            Route::patch('/tables/{table}/status', 'updateStatus')->name('tables.update-status');
+            Route::patch('/admin/tables/{table}/status', 'updateStatus')->name('admin.tables.update-status');
+        });
 
         // Order Management
         Route::patch('/orders/{order}/status', [Admin\OrderController::class, 'updateStatus'])

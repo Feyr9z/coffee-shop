@@ -69,4 +69,18 @@ class TableController extends Controller
         return redirect()->route('admin.tables.index')
             ->with('success', 'Table deleted successfully.');
     }
+
+    public function updateStatus(Request $request, Table $table)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:available,occupied,reserved'
+        ]);
+
+        $table->update([
+            'status' => $validated['status']
+        ]);
+
+        return redirect()->route('admin.tables.index')
+            ->with('success', 'Table status updated successfully.');
+    }
 }
