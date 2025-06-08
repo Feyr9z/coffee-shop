@@ -222,11 +222,11 @@
                 const errors = [];
 
                 // Validate date
-                const selectedDate = new Date(dateInput.value);
+                const selectedDate = new Date(dateInput.value + 'T00:00:00');
                 const now = new Date();
-                const minDateTime = new Date(now.getTime() + (4 * 60 * 60 * 1000)); // Now + 4 hours
+                const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-                if (selectedDate < now && selectedDate.toDateString() !== now.toDateString()) {
+                if (selectedDate < today) {
                     errors.push('Please select a date from today onwards');
                     isValid = false;
                 }
@@ -236,9 +236,10 @@
                 const selectedDateTime = new Date(selectedDate);
                 selectedDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
 
-                const minimumDateTime = new Date(now.getTime() + (4 * 60 * 60 * 1000)); // Now + 4 hours
+                // Calculate minimum booking time (now + 4 hours)
+                const minBookingTime = new Date(now.getTime() + (4 * 60 * 60 * 1000));
 
-                if (selectedDateTime < minimumDateTime) {
+                if (selectedDateTime < minBookingTime) {
                     errors.push('Reservations must be made at least 4 hours in advance');
                     isValid = false;
                 }
@@ -248,19 +249,6 @@
                 closingTime.setHours(22, 0, 0, 0);
                 if (selectedDateTime > closingTime) {
                     errors.push('Reservations cannot be made after closing time (10 PM)');
-                    isValid = false;
-                }
-
-                // Enhanced time validation with 4-hour advance booking requirement
-                const selectedDateTime = new Date(selectedDate);
-                const [hours, minutes] = timeSelect.value.split(':');
-                selectedDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-
-                const minBookingTime = new Date();
-                minBookingTime.setHours(minBookingTime.getHours() + 4); // Add 4 hours to current time
-
-                if (selectedDateTime < minBookingTime) {
-                    errors.push('Reservations must be made at least 4 hours in advance');
                     isValid = false;
                 }
 

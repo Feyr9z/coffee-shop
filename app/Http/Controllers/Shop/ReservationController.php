@@ -162,45 +162,49 @@ class ReservationController extends Controller
     private function generateTimeSlots($date = null)
     {
         $slots = [];
-        $start = Carbon::createFromTime(10, 0); // Opening time (10 AM)
-        $end = Carbon::createFromTime(22, 0);   // Closing time (10 PM)
 
-        // Get current time and selected date
+        // Get current time in the application timezone
         $now = Carbon::now();
         $selectedDate = $date ? Carbon::parse($date) : $now->copy();
 
+        // Set opening and closing times for the selected date
+        $start = $selectedDate->copy()->setTime(10, 0); // 10 AM
+        $end = $selectedDate->copy()->setTime(22, 0);   // 10 PM
+
         if ($selectedDate->isToday()) {
-            // Add 4 hours to current time
+            // Add 4 hours to current time for minimum booking time
             $minTime = $now->copy()->addHours(4);
 
-            // If minimum time is already past closing time, return empty slots
+            // If current time + 4 hours is past closing time, return no slots
             if ($minTime->greaterThan($end)) {
                 return [];
             }
 
             // Round up to next 30-minute interval
             $minutes = $minTime->minute;
-            if ($minutes > 0 && $minutes <= 30) {
-                $minTime->minute(30);
-            } else if ($minutes > 30) {
-                $minTime->addHour()->minute(0);
+            if ($minutes > 0) {
+                if ($minutes <= 30) {
+                    $minTime->minute(30);
+                } else {
+                    $minTime->addHour()->minute(0);
+                }
             }
 
-            // Set start time to the calculated minimum time
-            $start = $minTime;
-        } else if ($selectedDate->isFuture()) {
-            // For future dates, show all slots from opening to closing
-            $start = Carbon::createFromTime(10, 0);
-        } else {
-            // For past dates, return empty slots
+            // Set start time to the minimum booking time if it's later than opening time
+            if ($minTime->greaterThan($start)) {
+                $start = $minTime;
+            }
+        } else if ($selectedDate->isPast()) {
+            // Don't show any slots for past dates
             return [];
         }
 
         // Generate time slots
-        while ($start <= $end) {
-            $timeStr = $start->format('H:i');
-            $slots[$timeStr] = $start->format('g:i A');
-            $start->addMinutes(30);
+        $current = $start->copy();
+        while ($current <= $end) {
+            $timeStr = $current->format('H:i');
+            $slots[$timeStr] = $current->format('g:i A');
+            $current->addMinutes(30);
         }
 
         return $slots;
@@ -277,6 +281,12 @@ class ReservationController extends Controller
             ? Carbon::parse($request->date)
             : Carbon::today();
 
-        return response()->json($this->generateTimeSlots($date));
+        $slots = $this->generateTimeSlots($date);
+
+        return response()->json([
+            'slots' => $slots,
+            'server_time' => Carbon::now()->format('Y-m-d H:i:s'),
+            'selected_date' => $date->format('Y-m-d'),
+        ]);
     }
 }
