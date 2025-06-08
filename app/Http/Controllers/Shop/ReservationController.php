@@ -7,6 +7,7 @@ use App\Models\Table;
 use App\Models\Reservation;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Gate;
 
 class ReservationController extends Controller
 {
@@ -157,7 +158,7 @@ class ReservationController extends Controller
     public function cancel(Reservation $reservation)
     {
         // Otomatis mengecek policy 'cancel'
-        $this->authorize('cancel', $reservation);
+         Gate::authorize('cancel', $reservation);
 
         // Update reservation status
         $reservation->update([

@@ -88,7 +88,7 @@
                         </div>
 
                         <!-- Debug Info -->
-                        @php
+                        <!-- @php
                             $now = Carbon\Carbon::now();
                             $reservationDateTime = Carbon\Carbon::parse($reservation->date->format('Y-m-d') . ' ' . $reservation->time->format('H:i:s'));
                             $hoursUntil = $now->floatDiffInHours($reservationDateTime, false);
@@ -110,7 +110,7 @@
                                 <li>Status: {{ $reservation->status }}</li>
                                 <li>User ID Match: {{ auth()->id() === $reservation->user_id ? 'Yes' : 'No' }}</li>
                             </ul>
-                        </div>
+                        </div> -->
 
                         <!-- Points & Benefits Card -->
                         <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-6">
