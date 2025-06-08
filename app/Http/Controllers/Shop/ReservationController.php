@@ -19,15 +19,13 @@ class ReservationController extends Controller
         // Jika admin/staff, tampilkan semua reservasi
         if ($user->role === 'admin' || $user->role === 'staff') {
             $reservations = Reservation::with(['user', 'table'])
-                ->latest('date')
-                ->latest('time')
+                ->latest('created_at')  // Mengubah pengurutan berdasarkan created_at
                 ->paginate(10);
         } else {
             // Jika customer, tampilkan hanya reservasi miliknya
             $reservations = Reservation::with(['table'])
                 ->where('user_id', $user->id)
-                ->latest('date')
-                ->latest('time')
+                ->latest('created_at')  // Mengubah pengurutan berdasarkan created_at
                 ->paginate(10);
         }
 
