@@ -126,19 +126,22 @@
 
                                     @if($tables->isNotEmpty())
                                         <div>
-                                            <label for="table_id" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Select Table</label>
-                                            <select name="table_id" id="table_id"
-                                                class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
-                                                @foreach($tables as $table)
-                                                    <option value="{{ $table->id }}" {{ old('table_id') == $table->id ? 'selected' : '' }}>
-                                                        Table {{ $table->number }} ({{ $table->capacity }} persons)
-                                                    </option>
-                                                @endforeach
-                                            </select>
-                                            @error('table_id')
-                                                <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
-                                            @enderror
-                                        </div>
+                                          <label for="table_id" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Select Table</label>
+                                          <select name="table_id" id="table_id"
+                                              class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                                              @foreach($tables as $table)
+                                                  <option value="{{ $table->id }}" {{ old('table_id') == $table->id ? 'selected' : '' }}>
+                                                      Table {{ $table->number }} ({{ $table->capacity }} persons)
+                                                      @if($table->description)
+                                                          - {{ $table->description }}
+                                                      @endif
+                                                  </option>
+                                              @endforeach
+                                          </select>
+                                          @error('table_id')
+                                              <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                                          @enderror
+                                      </div>
                                     @endif
 
                                     <div>
