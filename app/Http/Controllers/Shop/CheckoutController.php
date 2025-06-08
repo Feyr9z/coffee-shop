@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Table;
+use App\Models\Reservation;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -20,7 +22,19 @@ class CheckoutController extends Controller
                         ->with('error', 'Your cart is empty');
         }
 
-        // Ambil data meja yang tersedia
+        // Get confirmed reservation for dine-in option
+        $confirmedReservation = Reservation::where('user_id', auth()->id())
+            ->where('status', 'confirmed')
+            ->where(function ($query) {
+                $query->whereDate('date', '>', now()->format('Y-m-d'))
+                    ->orWhere(function ($q) {
+                        $q->whereDate('date', '=', now()->format('Y-m-d'))
+                           ->whereTime('time', '>', now()->format('H:i:s'));
+                    });
+            })
+            ->first();
+
+        // Ambil data meja yang tersedia (untuk non-reservation dine-in)
         $tables = Table::where('status', 'available')->get();
 
         // Hitung subtotal
@@ -40,8 +54,15 @@ class CheckoutController extends Controller
         // Ambil data user yang sedang login
         $user = auth()->user();
 
-        // Tambahkan $tables ke dalam compact()
-        return view('shop.checkout.index', compact('cartItems', 'subtotal', 'tax', 'total', 'user', 'tables'));
+        return view('shop.checkout.index', compact(
+            'cartItems',
+            'subtotal',
+            'tax',
+            'total',
+            'user',
+            'tables',
+            'confirmedReservation'
+        ));
     }
 
     public function store(Request $request)
@@ -62,7 +83,11 @@ class CheckoutController extends Controller
             // Validasi khusus berdasarkan order_type
             switch ($request->order_type) {
                 case 'dine-in':
-                    $rules['table_id'] = 'required|exists:tables,id';
+                    if ($request->has('reservation_id')) {
+                        $rules['reservation_id'] = 'required|exists:reservations,id';
+                    } else {
+                        $rules['table_id'] = 'required|exists:tables,id';
+                    }
                     break;
                 case 'delivery':
                     $rules['address'] = 'required|string|max:1000';
@@ -81,20 +106,39 @@ class CheckoutController extends Controller
                             ->with('error', 'Your cart is empty');
             }
 
-            // Cek ketersediaan meja untuk dine-in
+            // Cek ketersediaan meja atau reservasi untuk dine-in
             if ($request->order_type === 'dine-in') {
-                $table = Table::find($request->table_id);
+                if ($request->has('reservation_id')) {
+                    // Verify reservation is confirmed and belongs to user
+                    $reservation = Reservation::where('id', $request->reservation_id)
+                        ->where('user_id', auth()->id())
+                        ->where('status', 'confirmed')
+                        ->where(function ($query) {
+                            $query->whereDate('date', '>', now()->format('Y-m-d'))
+                                ->orWhere(function ($q) {
+                                    $q->whereDate('date', '=', now()->format('Y-m-d'))
+                                       ->whereTime('time', '>', now()->format('H:i:s'));
+                                });
+                        })
+                        ->first();
 
-                if (!$table) {
-                    return back()->with('error', 'Selected table not found');
+                    if (!$reservation) {
+                        return back()->with('error', 'Invalid or expired reservation.');
+                    }
+                } else {
+                    $table = Table::find($request->table_id);
+
+                    if (!$table) {
+                        return back()->with('error', 'Selected table not found');
+                    }
+
+                    if ($table->status !== 'available') {
+                        return back()->with('error', 'Selected table is not available');
+                    }
+
+                    // Update status meja
+                    $table->update(['status' => 'occupied']);
                 }
-
-                if ($table->status !== 'available') {
-                    return back()->with('error', 'Selected table is not available');
-                }
-
-                // Update status meja
-                $table->update(['status' => 'occupied']);
             }
 
             // Hitung total
@@ -130,18 +174,26 @@ class CheckoutController extends Controller
                 'total_amount' => $total,
             ];
 
-            // Set table_id dan address berdasarkan order_type
+            // Set table_id, reservation_id, dan address berdasarkan order_type
             switch ($request->order_type) {
                 case 'dine-in':
-                    $orderData['table_id'] = $request->table_id;
+                    if ($request->has('reservation_id')) {
+                        $orderData['reservation_id'] = $request->reservation_id;
+                        $orderData['table_id'] = $reservation->table_id;
+                    } else {
+                        $orderData['table_id'] = $request->table_id;
+                        $orderData['reservation_id'] = null;
+                    }
                     $orderData['address'] = null;
                     break;
                 case 'delivery':
                     $orderData['table_id'] = null;
+                    $orderData['reservation_id'] = null;
                     $orderData['address'] = $request->address;
                     break;
                 case 'takeaway':
                     $orderData['table_id'] = null;
+                    $orderData['reservation_id'] = null;
                     $orderData['address'] = null;
                     break;
             }

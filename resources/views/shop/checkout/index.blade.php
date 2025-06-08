@@ -19,67 +19,113 @@
                                         @foreach(['dine-in' => 'Dine In', 'takeaway' => 'Takeaway', 'delivery' => 'Delivery'] as $value => $label)
                                             <label class="relative flex">
                                                 <input type="radio" name="order_type" value="{{ $value }}"
-                                                       class="peer sr-only" {{ $value === 'dine-in' ? 'checked' : '' }}
+                                                       class="peer sr-only"
+                                                       {{ $value === 'dine-in' ? ($confirmedReservation ? 'checked' : 'disabled') : '' }}
                                                        onchange="toggleOrderType('{{ $value }}')">
-                                                <div class="peer-checked:bg-coffee-600 peer-checked:text-white flex flex-1 items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium text-gray-900 hover:bg-gray-50 transition-all duration-200">
+                                                <div class="peer-checked:bg-coffee-600 peer-checked:text-white flex flex-1 items-center justify-center rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-medium {{ $value === 'dine-in' && !$confirmedReservation ? 'opacity-50 cursor-not-allowed' : 'text-gray-900 hover:bg-gray-50' }} transition-all duration-200">
                                                     <span>{{ $label }}</span>
                                                 </div>
                                             </label>
                                         @endforeach
                                     </div>
+
+                                    @if(!$confirmedReservation)
+                                        <div class="mt-4 p-4 bg-yellow-50 rounded-lg">
+                                            <div class="flex">
+                                                <div class="flex-shrink-0">
+                                                    <svg class="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path fill-rule="evenodd" d="M8.485 3.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 3.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 9a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd" />
+                                                    </svg>
+                                                </div>
+                                                <div class="ml-3">
+                                                    <h3 class="text-sm font-medium text-yellow-800">Dine In Information</h3>
+                                                    <div class="mt-2 text-sm text-yellow-700">
+                                                        <p>To order for dine-in, you need a confirmed table reservation.</p>
+                                                        <a href="{{ route('reservations.create') }}"
+                                                           class="inline-flex items-center mt-2 text-yellow-800 font-medium hover:text-yellow-900">
+                                                            Make a reservation
+                                                            <svg class="ml-1 w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                                                                <path fill-rule="evenodd" d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z" clip-rule="evenodd" />
+                                                            </svg>
+                                                        </a>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @endif
                                 </div>
 
-                                <!-- Dynamic Sections -->
-                                <div id="table-section" class="bg-gray-50/50 rounded-xl p-6 border border-gray-100">
-                                    <label class="block text-sm font-medium text-gray-900 mb-2">Select Table</label>
-                                    <select name="table_id"
-                                            class="w-full rounded-lg border-gray-200 focus:ring-coffee-500 focus:border-coffee-500">
-                                        <option value="">Select a table</option>
-                                        @foreach($tables as $table)
-                                            <option value="{{ $table->id }}" {{ old('table_id') == $table->id ? 'selected' : '' }}>
-                                                Table {{ $table->number }} ({{ $table->capacity }} persons)
-                                            </option>
-                                        @endforeach
-                                    </select>
-                                    @error('table_id')
-                                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                                    @enderror
-                                </div>
+                                <!-- Reservation Info (for dine-in) -->
+                                @if($confirmedReservation)
+                                    <div id="reservation-info" class="bg-gray-50/50 rounded-xl p-6 border border-gray-100" style="display: none;">
+                                        <h3 class="text-sm font-medium text-gray-900 mb-4">Your Reservation</h3>
+                                        <div class="text-sm text-gray-600">
+                                            <p>Table: <span class="font-medium text-gray-900">{{ $confirmedReservation->table->number }}</span></p>
+                                            <p>Date: <span class="font-medium text-gray-900">{{ Carbon\Carbon::parse($confirmedReservation->date)->format('l, F j, Y') }}</span></p>
+                                            <p>Time: <span class="font-medium text-gray-900">{{ Carbon\Carbon::parse($confirmedReservation->time)->format('g:i A') }}</span></p>
+                                        </div>
+                                        <input type="hidden" name="reservation_id" value="{{ $confirmedReservation->id }}">
+                                    </div>
+                                @endif
 
-                                <div id="address-section" style="display: none"
-                                     class="bg-gray-50/50 rounded-xl p-6 border border-gray-100">
-                                    <label class="block text-sm font-medium text-gray-700">Delivery Address</label>
-                                    <textarea name="address" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">{{ old('address') }}</textarea>
-                                    @error('address')
-                                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
-                                    @enderror
-                                </div>
-
-                                <!-- Contact Details -->
-                                <div class="bg-gray-50/50 rounded-xl p-6 border border-gray-100 space-y-4">
-                                    <!-- Phone Number -->
+                                <!-- Tables Section (for non-reservation dine-in) -->
+                                <div id="table-section" class="bg-gray-50/50 rounded-xl p-6 border border-gray-100" style="display: none;">
                                     <div>
-                                        <label class="block text-sm font-medium text-gray-700">Phone Number</label>
-                                        <input type="text" name="phone" value="{{ old('phone', auth()->user()->phone) }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
-                                        @error('phone')
+                                        <label for="table_id" class="block text-sm font-medium text-gray-900">Select Table</label>
+                                        <select name="table_id" id="table_id"
+                                                class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-coffee-500 focus:ring-coffee-500">
+                                            <option value="">Choose a table</option>
+                                            @foreach($tables as $table)
+                                                <option value="{{ $table->id }}" {{ old('table_id') == $table->id ? 'selected' : '' }}>
+                                                    Table {{ $table->number }} ({{ $table->capacity }} persons)
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                        @error('table_id')
                                             <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                                         @enderror
                                     </div>
+                                </div>
 
-                                    <!-- Notes -->
+                                <!-- Delivery Address -->
+                                <div id="address-section" class="bg-gray-50/50 rounded-xl p-6 border border-gray-100" style="display: none;">
                                     <div>
-                                        <label class="block text-sm font-medium text-gray-700">Notes</label>
-                                        <textarea name="notes" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">{{ old('notes') }}</textarea>
-                                        @error('notes')
+                                        <label for="address" class="block text-sm font-medium text-gray-900">Delivery Address</label>
+                                        <textarea name="address" id="address" rows="3"
+                                                  class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-coffee-500 focus:ring-coffee-500">{{ old('address') }}</textarea>
+                                        @error('address')
                                             <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                                         @enderror
+                                    </div>
+                                </div>
+
+                                <!-- Contact Information -->
+                                <div class="bg-gray-50/50 rounded-xl p-6 border border-gray-100">
+                                    <h3 class="text-sm font-medium text-gray-900 mb-4">Contact Information</h3>
+                                    <div class="space-y-4">
+                                        <div>
+                                            <label for="phone" class="block text-sm font-medium text-gray-900">Phone Number</label>
+                                            <input type="text" name="phone" id="phone" required
+                                                   class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-coffee-500 focus:ring-coffee-500"
+                                                   value="{{ old('phone') }}">
+                                            @error('phone')
+                                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+
+                                        <div>
+                                            <label for="notes" class="block text-sm font-medium text-gray-900">Order Notes (Optional)</label>
+                                            <textarea name="notes" id="notes" rows="3"
+                                                      class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-coffee-500 focus:ring-coffee-500">{{ old('notes') }}</textarea>
+                                        </div>
                                     </div>
                                 </div>
 
                                 <!-- Payment Method -->
                                 <div class="bg-gray-50/50 rounded-xl p-6 border border-gray-100">
-                                    <label class="block text-sm font-medium text-gray-700">Payment Method</label>
-                                    <select name="payment_method" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                                    <h3 class="text-sm font-medium text-gray-900 mb-4">Payment Method</h3>
+                                    <select name="payment_method" id="payment_method" required
+                                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-coffee-500 focus:ring-coffee-500">
                                         <option value="">Select payment method</option>
                                         <option value="cash" {{ old('payment_method') == 'cash' ? 'selected' : '' }}>Cash</option>
                                         <option value="transfer" {{ old('payment_method') == 'transfer' ? 'selected' : '' }}>Transfer</option>
@@ -101,48 +147,63 @@
                                 <div class="divide-y divide-gray-100">
                                     @foreach($cartItems as $item)
                                         <div class="p-6">
-                                            <div class="flex justify-between">
-                                                <div>
-                                                    <h4 class="text-sm font-medium text-gray-900">{{ $item->menuItem->name }}</h4>
-                                                    <p class="mt-1 text-xs text-gray-500">Qty: {{ $item->quantity }}</p>
-                                                    @if($item->notes)
-                                                        <p class="mt-1 text-xs text-gray-500">Note: {{ $item->notes }}</p>
-                                                    @endif
-                                                </div>
-                                                <div class="text-right">
-                                                    @if($item->menuItem->discount_percentage > 0)
-                                                        <p class="text-sm text-gray-500 line-through">
-                                                            Rp {{ number_format($item->menuItem->price * $item->quantity) }}
-                                                        </p>
-                                                        <p class="text-sm font-medium text-coffee-600">
-                                                            Rp {{ number_format(($item->menuItem->price * (1 - $item->menuItem->discount_percentage/100)) * $item->quantity) }}
-                                                        </p>
-                                                    @else
-                                                        <p class="text-sm font-medium text-gray-900">
-                                                            Rp {{ number_format($item->menuItem->price * $item->quantity) }}
-                                                        </p>
-                                                    @endif
+                                            <div class="flex items-start">
+                                                @if($item->menuItem->image)
+                                                    <img src="{{ asset('storage/' . $item->menuItem->image) }}"
+                                                         alt="{{ $item->menuItem->name }}"
+                                                         class="w-20 h-20 object-cover rounded-lg">
+                                                @endif
+                                                <div class="ml-4 flex-1">
+                                                    <div class="flex justify-between">
+                                                        <div>
+                                                            <h4 class="text-sm font-medium text-gray-900">{{ $item->menuItem->name }}</h4>
+                                                            <p class="mt-1 text-sm text-gray-500">Qty: {{ $item->quantity }}</p>
+                                                            @if($item->notes)
+                                                                <p class="mt-1 text-sm text-gray-500">Note: {{ $item->notes }}</p>
+                                                            @endif
+                                                        </div>
+                                                        <div class="text-right">
+                                                            @php
+                                                                $price = $item->menuItem->price;
+                                                                if ($item->menuItem->discount_percentage > 0) {
+                                                                    $discount = $price * ($item->menuItem->discount_percentage / 100);
+                                                                    $price = $price - $discount;
+                                                                }
+                                                                $subtotal = $price * $item->quantity;
+                                                            @endphp
+                                                            <p class="text-sm font-medium text-gray-900">Rp {{ number_format($subtotal) }}</p>
+                                                            @if($item->menuItem->discount_percentage > 0)
+                                                                <p class="mt-1 text-sm text-green-600">-{{ $item->menuItem->discount_percentage }}% OFF</p>
+                                                            @endif
+                                                        </div>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
                                     @endforeach
                                 </div>
 
-                                <div class="p-6 bg-white">
-                                    <div class="flex justify-between text-base font-medium text-gray-900">
-                                        <p>Subtotal</p>
-                                        <p>Rp {{ number_format($subtotal) }}</p>
+                                <div class="p-6 bg-gray-50 border-t border-gray-100">
+                                    <div class="space-y-4">
+                                        <div class="flex justify-between text-sm">
+                                            <span class="text-gray-600">Subtotal</span>
+                                            <span class="font-medium text-gray-900">Rp {{ number_format($subtotal) }}</span>
+                                        </div>
+                                        <div class="flex justify-between text-sm">
+                                            <span class="text-gray-600">Tax (10%)</span>
+                                            <span class="font-medium text-gray-900">Rp {{ number_format($tax) }}</span>
+                                        </div>
+                                        <div class="pt-4 border-t border-gray-200">
+                                            <div class="flex justify-between">
+                                                <span class="text-base font-medium text-gray-900">Total</span>
+                                                <span class="text-base font-medium text-gray-900">Rp {{ number_format($total) }}</span>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="flex justify-between text-base font-medium text-gray-900">
-                                        <p>Tax (10%)</p>
-                                        <p>Rp {{ number_format($tax) }}</p>
-                                    </div>
-                                    <div class="flex justify-between text-base font-medium text-gray-900 mt-4">
-                                        <p>Total</p>
-                                        <p>Rp {{ number_format($total) }}</p>
-                                    </div>
+                                </div>
 
-                                    <div class="mt-6 space-y-3">
+                                <div class="p-6 border-t border-gray-100">
+                                    <div class="space-y-4">
                                         <button type="submit" form="checkout-form"
                                                 class="w-full flex items-center justify-center px-6 py-3 border border-transparent rounded-lg text-base font-medium text-white bg-coffee-600 hover:bg-coffee-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-coffee-500 transition-all duration-200">
                                             Place Order
@@ -166,14 +227,22 @@
         function toggleOrderType(type) {
             const tableSection = document.getElementById('table-section');
             const addressSection = document.getElementById('address-section');
+            const reservationInfo = document.getElementById('reservation-info');
 
             if (type === 'dine-in') {
-                tableSection.style.display = 'block';
+                if (reservationInfo) {
+                    reservationInfo.style.display = 'block';
+                    tableSection.style.display = 'none';
+                } else {
+                    tableSection.style.display = 'block';
+                }
                 addressSection.style.display = 'none';
             } else if (type === 'delivery') {
+                if (reservationInfo) reservationInfo.style.display = 'none';
                 tableSection.style.display = 'none';
                 addressSection.style.display = 'block';
             } else {
+                if (reservationInfo) reservationInfo.style.display = 'none';
                 tableSection.style.display = 'none';
                 addressSection.style.display = 'none';
             }
@@ -181,8 +250,8 @@
 
         // Initialize on page load
         document.addEventListener('DOMContentLoaded', function() {
-            const orderType = document.querySelector('input[name="order_type"]:checked')?.value || 'dine-in';
-            toggleOrderType(orderType);
+            const orderType = document.querySelector('input[name="order_type"]:checked')?.value;
+            if (orderType) toggleOrderType(orderType);
         });
     </script>
     @endpush

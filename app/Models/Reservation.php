@@ -142,4 +142,26 @@ class Reservation extends Model
     {
         return $query->where('user_id', $userId);
     }
+
+    public function isConfirmedAndActive(): bool
+    {
+        return $this->status === 'confirmed'
+            && Carbon::parse($this->date . ' ' . $this->time)->isFuture();
+    }
+
+    public static function getActiveConfirmedReservation($userId)
+    {
+        return self::where('user_id', $userId)
+            ->where('status', 'confirmed')
+            ->where(function ($query) {
+                $query->whereDate('date', '>', now()->format('Y-m-d'))
+                    ->orWhere(function ($q) {
+                        $q->whereDate('date', '=', now()->format('Y-m-d'))
+                            ->whereTime('time', '>', now()->format('H:i:s'));
+                    });
+            })
+            ->orderBy('date')
+            ->orderBy('time')
+            ->first();
+    }
 }
