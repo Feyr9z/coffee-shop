@@ -26,7 +26,7 @@ class Reservation extends Model
 
     protected $casts = [
         'date' => 'date',
-        'time' => 'datetime',
+        'time' => 'datetime:H:i:s',
     ];
 
     protected $appends = [
@@ -81,19 +81,30 @@ class Reservation extends Model
     // Methods
     public function canBeCancelled(): bool
     {
+        // Check status
         if (!in_array($this->status, ['pending', 'confirmed'])) {
+            \Log::info('Cannot cancel: wrong status');
             return false;
         }
 
+        // Parse reservation date time properly
         $reservationDateTime = Carbon::parse($this->date->format('Y-m-d') . ' ' . $this->time->format('H:i:s'));
+        $now = Carbon::now();
 
-        // Can't cancel if reservation time has passed
-        if ($reservationDateTime->isPast()) {
-            return false;
-        }
+        // Calculate hours properly using floatDiffInHours
+        $hoursUntil = $now->floatDiffInHours($reservationDateTime, false);
 
-        // Can only cancel if more than 2 hours before reservation
-        return $reservationDateTime->diffInHours(now()) >= 2;
+        // Debug log
+        \Log::info('Reservation DateTime Check', [
+            'now' => $now->format('Y-m-d H:i:s'),
+            'reservation_date' => $this->date->format('Y-m-d'),
+            'reservation_time' => $this->time->format('H:i:s'),
+            'parsed_datetime' => $reservationDateTime->format('Y-m-d H:i:s'),
+            'hours_until' => $hoursUntil
+        ]);
+
+        // Check if reservation is in the future and more than 2 hours away
+        return $hoursUntil > 2;
     }
 
     public function scopePending($query)

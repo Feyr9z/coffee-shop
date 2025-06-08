@@ -73,6 +73,9 @@ class ReservationController extends Controller
                 ->withInput();
         }
 
+        // Format waktu dengan benar sebelum disimpan
+        $timeFormatted = Carbon::parse($validated['time'])->format('H:i:s');
+
         // Get authenticated user
         $user = auth()->user();
 
@@ -153,15 +156,8 @@ class ReservationController extends Controller
 
     public function cancel(Reservation $reservation)
     {
-        // Check if user owns this reservation
-        if ($reservation->user_id !== auth()->id()) {
-            abort(403, 'You are not authorized to cancel this reservation.');
-        }
-
-        // Check if reservation can be cancelled (not already cancelled or completed)
-        if (!$reservation->canBeCancelled()) {
-            return back()->with('error', 'This reservation cannot be cancelled.');
-        }
+        // Otomatis mengecek policy 'cancel'
+        $this->authorize('cancel', $reservation);
 
         // Update reservation status
         $reservation->update([
@@ -173,6 +169,13 @@ class ReservationController extends Controller
         $reservation->table->update([
             'status' => 'available'
         ]);
+
+        // Deduct points if within penalty period
+        $reservationDateTime = Carbon::parse($reservation->date)->setTimeFromTimeString($reservation->time);
+        if ($reservationDateTime->diffInHours(now()) < 24) {
+            $pointDeduction = auth()->user()->membership_level === 'gold' ? 50 : 25;
+            auth()->user()->decrement('points', $pointDeduction);
+        }
 
         return redirect()->route('reservations.index')
             ->with('success', 'Reservation has been cancelled successfully.');

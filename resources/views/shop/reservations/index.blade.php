@@ -20,13 +20,13 @@
                     </div>
 
                     @if (session('success'))
-                        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative mb-4">
+                        <div class="mb-4 bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded relative">
                             <span class="block sm:inline">{{ session('success') }}</span>
                         </div>
                     @endif
 
                     @if (session('error'))
-                        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4">
+                        <div class="mb-4 bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
                             <span class="block sm:inline">{{ session('error') }}</span>
                         </div>
                     @endif
@@ -79,15 +79,7 @@
                                             <div class="text-sm text-gray-900 dark:text-gray-300">{{ $reservation->guest_count }}</div>
                                         </td>
                                         <td class="px-6 py-4 whitespace-nowrap">
-                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{
-                                                match($reservation->status) {
-                                                    'confirmed' => 'bg-green-100 text-green-800',
-                                                    'pending' => 'bg-yellow-100 text-yellow-800',
-                                                    'cancelled' => 'bg-red-100 text-red-800',
-                                                    'completed' => 'bg-blue-100 text-blue-800',
-                                                    default => 'bg-gray-100 text-gray-800'
-                                                }
-                                            }}">
+                                            <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{ $reservation->status_badge }}">
                                                 {{ ucfirst($reservation->status) }}
                                             </span>
                                         </td>
@@ -101,25 +93,28 @@
                                                 View
                                             </a>
 
-                                            @if(($reservation->status === 'pending' || $reservation->status === 'confirmed') && $reservation->canBeCancelled())
-                                              <form action="{{ route('reservations.cancel', $reservation) }}"
-                                                  method="POST"
-                                                  class="inline-block ml-2"
-                                                  onsubmit="return confirm('Are you sure you want to cancel this reservation?' +
-                                                      '{{ Carbon\Carbon::createFromFormat('Y-m-d H:i', $reservation->date . ' ' . $reservation->time)->diffInHours(now()) < 24 ?
-                                                          '\nWarning: This will deduct ' . (auth()->user()->membership_level === 'gold' ? '50' : '25') . ' points from your account.' :
-                                                          '' }}')">
-                                                  @csrf
-                                                  @method('PATCH')
-                                                  <button type="submit"
-                                                      class="inline-flex items-center px-3 py-1 border border-transparent rounded-md text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900 dark:text-red-300">
-                                                      <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                                                      </svg>
-                                                      Cancel
-                                                  </button>
-                                              </form>
-                                          @endif
+                                            @can('cancel', $reservation)
+                                                @php
+                                                    $reservationDateTime = \Carbon\Carbon::parse($reservation->date)->setTimeFromTimeString($reservation->time);
+                                                    $pointDeduction = auth()->user()->membership_level === 'gold' ? '50' : '25';
+                                                    $withinPenaltyPeriod = $reservationDateTime->diffInHours(now()) < 24;
+                                                @endphp
+
+                                                <form action="{{ route('reservations.cancel', $reservation) }}"
+                                                    method="POST"
+                                                    class="inline-block ml-2"
+                                                    onsubmit="return confirm('Are you sure you want to cancel this reservation?\n\n{{ $withinPenaltyPeriod ? "Warning: This will deduct {$pointDeduction} points from your account." : "Your reservation will be cancelled." }}')">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <button type="submit"
+                                                        class="inline-flex items-center px-3 py-1 border border-transparent rounded-md text-sm font-medium text-red-600 bg-red-50 hover:bg-red-100 dark:bg-red-900 dark:text-red-300">
+                                                        <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                                        </svg>
+                                                        Cancel
+                                                    </button>
+                                                </form>
+                                            @endcan
                                         </td>
                                     </tr>
                                 @empty

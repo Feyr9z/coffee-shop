@@ -47,15 +47,7 @@
                                 <div class="flex justify-between items-center">
                                     <dt class="font-medium text-gray-600 dark:text-gray-400">Status</dt>
                                     <dd>
-                                        <span class="px-3 py-1 text-sm font-semibold rounded-full {{
-                                            match($reservation->status) {
-                                                'confirmed' => 'bg-green-100 text-green-800',
-                                                'pending' => 'bg-yellow-100 text-yellow-800',
-                                                'cancelled' => 'bg-red-100 text-red-800',
-                                                'completed' => 'bg-blue-100 text-blue-800',
-                                                default => 'bg-gray-100 text-gray-800'
-                                            }
-                                        }}">
+                                        <span class="px-3 py-1 text-sm font-semibold rounded-full {{ $reservation->status_badge }}">
                                             {{ ucfirst($reservation->status) }}
                                         </span>
                                     </dd>
@@ -95,6 +87,31 @@
                             </dl>
                         </div>
 
+                        <!-- Debug Info -->
+                        @php
+                            $now = Carbon\Carbon::now();
+                            $reservationDateTime = Carbon\Carbon::parse($reservation->date->format('Y-m-d') . ' ' . $reservation->time->format('H:i:s'));
+                            $hoursUntil = $now->floatDiffInHours($reservationDateTime, false);
+                            $pointDeduction = auth()->user()->membership_level === 'gold' ? '50' : '25';
+                            $withinPenaltyPeriod = $hoursUntil < 24;
+                            $canBeCancelled = $hoursUntil > 2;
+                        @endphp
+
+                        <div class="bg-gray-100 p-4 mb-4 rounded">
+                            <h4 class="font-semibold">Debug Info:</h4>
+                            <ul class="text-sm">
+                                <li>Current Time: {{ $now->format('Y-m-d H:i:s') }}</li>
+                                <li>Input Reservation Date: {{ $reservation->date->format('Y-m-d') }}</li>
+                                <li>Input Reservation Time: {{ $reservation->time->format('H:i:s') }}</li>
+                                <li>Parsed Reservation DateTime: {{ $reservationDateTime->format('Y-m-d H:i:s') }}</li>
+                                <li>Hours Until Reservation: {{ number_format($hoursUntil, 2) }}</li>
+                                <li>Can Be Cancelled: {{ $canBeCancelled ? 'Yes' : 'No' }}</li>
+                                <li>Within Penalty Period: {{ $withinPenaltyPeriod ? 'Yes' : 'No' }}</li>
+                                <li>Status: {{ $reservation->status }}</li>
+                                <li>User ID Match: {{ auth()->id() === $reservation->user_id ? 'Yes' : 'No' }}</li>
+                            </ul>
+                        </div>
+
                         <!-- Points & Benefits Card -->
                         <div class="bg-gray-50 dark:bg-gray-700 rounded-lg p-6">
                             <h3 class="text-lg font-semibold mb-4 text-gray-800 dark:text-gray-200 flex items-center">
@@ -124,56 +141,36 @@
                                     </dd>
                                 </div>
 
-                                @if($reservation->status === 'pending' || $reservation->status === 'confirmed')
-                                  <div class="border-t dark:border-gray-600 pt-4">
-                                      @if($reservation->canBeCancelled())
-                                          @php
-                                              $reservationDateTime = \Carbon\Carbon::parse($reservation->date)->setTimeFromTimeString($reservation->time);
-                                              $pointDeduction = auth()->user()->membership_level === 'gold' ? '50' : '25';
-                                              $withinPenaltyPeriod = $reservationDateTime->diffInHours(now()) < 24;
-                                          @endphp
+                                @can('cancel', $reservation)
+                                    @php
+                                        $reservationDateTime = \Carbon\Carbon::parse($reservation->date)->setTimeFromTimeString($reservation->time);
+                                        $pointDeduction = auth()->user()->membership_level === 'gold' ? '50' : '25';
+                                        $withinPenaltyPeriod = $reservationDateTime->diffInHours(now()) < 24;
+                                    @endphp
 
-                                          <form action="{{ route('reservations.cancel', $reservation) }}"
-                                                method="POST"
-                                                class="mt-2"
-                                                onsubmit="return confirm('Are you sure you want to cancel this reservation?\n\n{{ $withinPenaltyPeriod ? "Warning: This will deduct {$pointDeduction} points from your account." : "Your reservation will be cancelled." }}')">
-                                              @csrf
-                                              @method('PATCH')
-                                              <button type="submit"
-                                                  class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-md transition duration-150 ease-in-out flex items-center justify-center">
-                                                  <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                                                  </svg>
-                                                  Cancel Reservation
-                                              </button>
-                                          </form>
+                                    <div class="border-t dark:border-gray-600 pt-4">
+                                        <form action="{{ route('reservations.cancel', $reservation) }}"
+                                            method="POST"
+                                            class="mt-2"
+                                            onsubmit="return confirm('Are you sure you want to cancel this reservation?\n\n{{ $withinPenaltyPeriod ? "Warning: This will deduct {$pointDeduction} points from your account." : "Your reservation will be cancelled." }}')">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit"
+                                                class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-md transition duration-150 ease-in-out flex items-center justify-center">
+                                                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                                </svg>
+                                                Cancel Reservation
+                                            </button>
+                                        </form>
 
-                                          @if($withinPenaltyPeriod)
-                                              <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 text-center">
-                                                  Note: Cancelling now will deduct {{ $pointDeduction }} points
-                                              </p>
-                                          @endif
-                                      @else
-                                          <div class="bg-yellow-50 dark:bg-yellow-900 border-l-4 border-yellow-400 p-4 rounded">
-                                              <div class="flex items-center">
-                                                  <svg class="w-5 h-5 text-yellow-400 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                                                  </svg>
-                                                  <p class="text-sm text-yellow-700 dark:text-yellow-200">
-                                                      @php
-                                                          $reservationDateTime = \Carbon\Carbon::parse($reservation->date)->setTimeFromTimeString($reservation->time);
-                                                      @endphp
-                                                      @if($reservationDateTime->isPast())
-                                                          This reservation has already passed
-                                                      @else
-                                                          Cancellation is only allowed up to 2 hours before the reservation time
-                                                      @endif
-                                                  </p>
-                                              </div>
-                                          </div>
-                                      @endif
-                                  </div>
-                              @endif
+                                        @if($withinPenaltyPeriod)
+                                            <p class="mt-2 text-sm text-gray-500 dark:text-gray-400 text-center">
+                                                Note: Cancelling now will deduct {{ $pointDeduction }} points
+                                            </p>
+                                        @endif
+                                    </div>
+                                @endcan
                             </dl>
                         </div>
                     </div>
