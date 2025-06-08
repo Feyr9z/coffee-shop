@@ -164,4 +164,14 @@ class Reservation extends Model
             ->orderBy('time')
             ->first();
     }
+
+    public function getCancelledByCustomerAttribute(): bool
+    {
+        // Cek jika status cancelled dan yang terakhir mengupdate adalah customer
+        if ($this->status === 'cancelled') {
+            $updater = $this->updater;
+            return $updater && $updater->role === 'customer';
+        }
+        return false;
+    }
 }

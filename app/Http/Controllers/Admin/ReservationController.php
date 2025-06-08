@@ -88,6 +88,13 @@ class ReservationController extends Controller
             'status' => 'required|in:pending,confirmed,cancelled,completed'
         ]);
 
+        // Cek apakah reservasi telah dibatalkan oleh customer
+        if ($reservation->cancelled_by_customer) {
+            if (in_array($validated['status'], ['pending', 'confirmed'])) {
+                return back()->with('error', 'Cannot change status to pending or confirmed for a reservation cancelled by customer.');
+            }
+        }
+
         $oldStatus = $reservation->status;
         $reservation->update([
             'status' => $validated['status'],
