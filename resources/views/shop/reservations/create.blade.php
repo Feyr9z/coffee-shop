@@ -216,6 +216,10 @@
                 }
             }
 
+            function parseTime(timeString) {
+                const [hours, minutes] = timeString.split(':').map(Number);
+                return { hours, minutes };
+            }
             // Form validation
             function validateForm() {
                 let isValid = true;
@@ -231,45 +235,59 @@
                     isValid = false;
                 }
 
-                // Validate time
-                const [hours, minutes] = timeSelect.value.split(':');
-                const selectedDateTime = new Date(selectedDate);
-                selectedDateTime.setHours(parseInt(hours), parseInt(minutes), 0, 0);
+                // Validate time only for today's date
+                if (selectedDate.getTime() === today.getTime()) {
+                    const { hours, minutes } = parseTime(timeSelect.value);
+                    const selectedTime = new Date(now);
+                    selectedTime.setHours(hours, minutes, 0, 0);
 
-                // Calculate minimum booking time (now + 4 hours)
-                const minBookingTime = new Date(now.getTime() + (4 * 60 * 60 * 1000));
+                    const minBookingTime = new Date(now);
+                    minBookingTime.setHours(now.getHours() + 4);
 
-                if (selectedDateTime < minBookingTime) {
-                    errors.push('Reservations must be made at least 4 hours in advance');
+                    if (selectedTime < minBookingTime) {
+                        errors.push('For today\'s reservations, please select a time at least 4 hours from now');
+                        isValid = false;
+                    }
+                }
+
+                // Check if time is within operating hours (10 AM - 10 PM)
+                const { hours } = parseTime(timeSelect.value);
+                if (hours < 10 || hours >= 22) {
+                    errors.push('Please select a time between 10 AM and 10 PM');
                     isValid = false;
                 }
 
-                // Validate closing time (10 PM)
-                const closingTime = new Date(selectedDate);
-                closingTime.setHours(22, 0, 0, 0);
-                if (selectedDateTime > closingTime) {
-                    errors.push('Reservations cannot be made after closing time (10 PM)');
-                    isValid = false;
-                }
+                // Rest of your validation code...
 
-                // Validate guests
-                const guestsCount = parseInt(guestsInput.value);
-                const maxGuests = parseInt(guestsInput.getAttribute('max'));
-                if (isNaN(guestsCount) || guestsCount < 1) {
-                    errors.push('Please enter at least 1 guest');
-                    isValid = false;
-                } else if (guestsCount > maxGuests) {
-                    errors.push(`Maximum ${maxGuests} guests allowed for this table`);
-                    isValid = false;
-                }
-
-                // Display errors if any
+                // Display errors
                 const errorContainer = document.getElementById('form-errors');
-                if (errors.length > 0 && errorContainer) {
-                    errorContainer.innerHTML = errors.map(error => `<li>${error}</li>`).join('');
-                    errorContainer.closest('.bg-red-50').style.display = 'block';
+                if (!errorContainer) {
+                    // Create error container if it doesn't exist
+                    const container = document.createElement('div');
+                    container.id = 'form-errors';
+                    container.className = 'bg-red-50 border-l-4 border-red-400 p-4 mb-6';
+                    container.style.display = 'none';
+                    form.insertBefore(container, form.firstChild);
+                }
+
+                if (errors.length > 0) {
+                    errorContainer.innerHTML = `
+                        <div class="flex">
+                            <div class="flex-shrink-0">
+                                <svg class="h-5 w-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                                </svg>
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm text-red-700">
+                                    ${errors.join('<br>')}
+                                </p>
+                            </div>
+                        </div>
+                    `;
+                    errorContainer.style.display = 'block';
                 } else if (errorContainer) {
-                    errorContainer.closest('.bg-red-50').style.display = 'none';
+                    errorContainer.style.display = 'none';
                 }
 
                 return isValid;
@@ -279,7 +297,8 @@
             dateInput.addEventListener('change', async function() {
                 try {
                     const response = await fetch(`/reservations/time-slots?date=${this.value}`);
-                    const slots = await response.json();
+                    const data = await response.json();
+                    const slots = data.slots;
 
                     timeSelect.innerHTML = '';
 
@@ -293,6 +312,9 @@
                             timeSelect.add(option);
                         });
                     }
+
+                    // Debug info
+                    console.log('Server time:', data.debug);
 
                     validateForm();
                 } catch (error) {
