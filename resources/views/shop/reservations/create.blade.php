@@ -225,102 +225,117 @@
                 let isValid = true;
                 const errors = [];
 
-                // Validate date
-                const selectedDate = new Date(dateInput.value + 'T00:00:00');
+                // Get server time from hidden input or API
                 const now = new Date();
-                const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const selectedDate = new Date(dateInput.value + 'T00:00:00');
 
-                if (selectedDate < today) {
+                // Validate date is not in past
+                if (selectedDate < new Date().setHours(0,0,0,0)) {
                     errors.push('Please select a date from today onwards');
                     isValid = false;
                 }
 
-                // Validate time only for today's date
-                if (selectedDate.getTime() === today.getTime()) {
-                    const { hours, minutes } = parseTime(timeSelect.value);
-                    const selectedTime = new Date(now);
-                    selectedTime.setHours(hours, minutes, 0, 0);
+                if (timeSelect.value) {
+                    const [hours, minutes] = timeSelect.value.split(':').map(Number);
+                    const selectedDateTime = new Date(selectedDate);
+                    selectedDateTime.setHours(hours, minutes, 0, 0);
 
-                    const minBookingTime = new Date(now);
-                    minBookingTime.setHours(now.getHours() + 4);
+                    // For today's date, check 4-hour minimum
+                    if (isToday(selectedDate)) {
+                        const minTime = new Date(now.getTime() + (4 * 60 * 60 * 1000));
+                        if (selectedDateTime < minTime) {
+                            errors.push('Reservations must be made at least 4 hours in advance');
+                            isValid = false;
+                        }
+                    }
 
-                    if (selectedTime < minBookingTime) {
-                        errors.push('For today\'s reservations, please select a time at least 4 hours from now');
+                    // Check business hours (10 AM - 10 PM)
+                    if (hours < 10 || hours >= 22) {
+                        errors.push('Please select a time between 10 AM and 10 PM');
                         isValid = false;
                     }
                 }
 
-                // Check if time is within operating hours (10 AM - 10 PM)
-                const { hours } = parseTime(timeSelect.value);
-                if (hours < 10 || hours >= 22) {
-                    errors.push('Please select a time between 10 AM and 10 PM');
-                    isValid = false;
-                }
-
-                // Rest of your validation code...
-
                 // Display errors
-                const errorContainer = document.getElementById('form-errors');
-                if (!errorContainer) {
-                    // Create error container if it doesn't exist
-                    const container = document.createElement('div');
-                    container.id = 'form-errors';
-                    container.className = 'bg-red-50 border-l-4 border-red-400 p-4 mb-6';
-                    container.style.display = 'none';
-                    form.insertBefore(container, form.firstChild);
-                }
-
+                const errorContainer = document.getElementById('form-errors') || createErrorContainer();
                 if (errors.length > 0) {
                     errorContainer.innerHTML = `
-                        <div class="flex">
+                        <div class="flex items-center p-4 bg-red-50 border-l-4 border-red-400">
                             <div class="flex-shrink-0">
                                 <svg class="h-5 w-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                                 </svg>
                             </div>
                             <div class="ml-3">
-                                <p class="text-sm text-red-700">
-                                    ${errors.join('<br>')}
-                                </p>
+                                <p class="text-sm text-red-700">${errors.join('<br>')}</p>
                             </div>
                         </div>
                     `;
                     errorContainer.style.display = 'block';
-                } else if (errorContainer) {
+                } else {
                     errorContainer.style.display = 'none';
                 }
 
                 return isValid;
             }
 
+            function createErrorContainer() {
+                const container = document.createElement('div');
+                container.id = 'form-errors';
+                container.className = 'mb-4';
+                container.style.display = 'none';
+                form.insertBefore(container, form.firstChild);
+                return container;
+            }
+
+            function formatTime(date) {
+                return date.toLocaleTimeString('en-US', {
+                    hour12: true,
+                    hour: 'numeric',
+                    minute: '2-digit'
+                });
+            }
+
+            function isToday(date) {
+                const today = new Date();
+                return date.getDate() === today.getDate() &&
+                      date.getMonth() === today.getMonth() &&
+                      date.getFullYear() === today.getFullYear();
+            }
+
             // Add an event listener to refresh time slots when date changes
             dateInput.addEventListener('change', async function() {
-                try {
-                    const response = await fetch(`/reservations/time-slots?date=${this.value}`);
-                    const data = await response.json();
-                    const slots = data.slots;
+            try {
+                const response = await fetch(`/reservations/time-slots?date=${this.value}`);
+                const data = await response.json();
+                console.log('Server response:', data); // Debug info
 
-                    timeSelect.innerHTML = '';
+                timeSelect.innerHTML = '';
 
-                    if (Object.keys(slots).length === 0) {
-                        timeSelect.innerHTML = '<option value="">No available time slots</option>';
-                        timeSelect.disabled = true;
-                    } else {
-                        timeSelect.disabled = false;
-                        Object.entries(slots).forEach(([value, label]) => {
-                            const option = new Option(label, value);
-                            timeSelect.add(option);
-                        });
+                if (Object.keys(data.slots).length === 0) {
+                    timeSelect.innerHTML = '<option value="">No available time slots</option>';
+                    timeSelect.disabled = true;
+
+                    // Show a message if it's today and past closing time
+                    if (isToday(new Date(this.value))) {
+                        const errorDiv = document.createElement('div');
+                        errorDiv.className = 'mt-2 text-sm text-red-600';
+                        errorDiv.textContent = 'No more reservations available for today';
+                        timeSelect.parentNode.appendChild(errorDiv);
                     }
-
-                    // Debug info
-                    console.log('Server time:', data.debug);
-
-                    validateForm();
-                } catch (error) {
-                    console.error('Error fetching time slots:', error);
+                } else {
+                    timeSelect.disabled = false;
+                    Object.entries(data.slots).forEach(([value, label]) => {
+                        const option = new Option(label, value);
+                        timeSelect.add(option);
+                    });
                 }
-            });
+
+                validateForm();
+            } catch (error) {
+                console.error('Error fetching time slots:', error);
+            }
+        });
 
             // Prevent form submission if validation fails
             form.addEventListener('submit', function(e) {

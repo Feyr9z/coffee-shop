@@ -163,61 +163,72 @@ class ReservationController extends Controller
     {
         $slots = [];
 
-        // Get current time in the application timezone
-        $now = Carbon::now();
-        $selectedDate = $date ? Carbon::parse($date) : $now->copy();
+        // Get current time in Asia/Jakarta timezone
+        $now = Carbon::now('Asia/Jakarta');
+        $selectedDate = $date ? Carbon::parse($date, 'Asia/Jakarta') : $now->copy();
+
+        // Debug info
+        \Log::info('Time Debug', [
+            'now' => $now->format('Y-m-d H:i:s'),
+            'selected_date' => $selectedDate->format('Y-m-d'),
+            'is_today' => $selectedDate->isToday(),
+            'current_hour' => $now->hour
+        ]);
 
         // Set opening and closing times for the selected date
-        $openingTime = 10; // 10 AM
-        $closingTime = 22; // 10 PM
+        $openingHour = 10; // 10 AM
+        $closingHour = 22; // 10 PM
 
-        // For today's date
+        // If date is today
         if ($selectedDate->isToday()) {
-            // Get current hour
             $currentHour = $now->hour;
+            $currentMinute = $now->minute;
 
-            // If current time is past closing time (10 PM), return no slots
-            if ($currentHour >= $closingTime) {
+            // If current time is past closing time, return no slots
+            if ($currentHour >= $closingHour) {
+                \Log::info('No slots: Current time past closing', ['current_hour' => $currentHour]);
                 return [];
             }
 
-            // Calculate minimum booking time (current time + 4 hours)
-            $minBookingHour = $currentHour + 4;
+            // Calculate minimum booking hour (current + 4 hours)
+            $minBookingTime = $now->copy()->addHours(4);
 
             // If minimum booking time would be after closing, return no slots
-            if ($minBookingHour >= $closingTime) {
+            if ($minBookingTime->hour >= $closingHour) {
+                \Log::info('No slots: Min booking time past closing', ['min_booking_hour' => $minBookingTime->hour]);
                 return [];
             }
 
-            // Set start time to minimum booking hour, rounded up to next 30 minutes
-            $start = $now->copy()->addHours(4);
-            $minutes = $start->minute;
-            if ($minutes > 0) {
-                if ($minutes <= 30) {
-                    $start->minute(30);
-                } else {
-                    $start->addHour()->minute(0);
-                }
-            }
+            // Round up to next 30 minutes
+            $minBookingTime->minute = $minBookingTime->minute <= 30 ? 30 : 0;
+            $minBookingTime->addHour($minBookingTime->minute === 0 ? 1 : 0);
+
+            $startTime = $minBookingTime;
         }
-        // For future dates
+        // If date is in the future
         else if ($selectedDate->isFuture()) {
-            $start = $selectedDate->copy()->setTime($openingTime, 0); // Start at opening time
+            $startTime = $selectedDate->copy()->setTime($openingHour, 0, 0);
         }
-        // For past dates
+        // If date is in the past
         else {
+            \Log::info('No slots: Date is in past');
             return [];
         }
 
-        // Set end time
-        $end = $selectedDate->copy()->setTime($closingTime, 0);
+        $endTime = $selectedDate->copy()->setTime($closingHour, 0, 0);
 
-        // Generate slots only if start time is before end time
-        while ($start->lt($end)) {
-            $timeStr = $start->format('H:i');
-            $slots[$timeStr] = $start->format('g:i A');
-            $start->addMinutes(30);
+        // Generate time slots
+        while ($startTime->lt($endTime)) {
+            $timeKey = $startTime->format('H:i');
+            $slots[$timeKey] = $startTime->format('g:i A');
+            $startTime->addMinutes(30);
         }
+
+        \Log::info('Generated slots', [
+            'count' => count($slots),
+            'first_slot' => array_key_first($slots),
+            'last_slot' => array_key_last($slots)
+        ]);
 
         return $slots;
     }
@@ -290,20 +301,21 @@ class ReservationController extends Controller
     public function getTimeSlots(Request $request)
     {
         $date = $request->filled('date')
-            ? Carbon::parse($request->date)
-            : Carbon::today();
+            ? Carbon::parse($request->date, 'Asia/Jakarta')
+            : Carbon::today('Asia/Jakarta');
 
         $slots = $this->generateTimeSlots($date);
-        $now = Carbon::now();
+        $now = Carbon::now('Asia/Jakarta');
 
         return response()->json([
             'slots' => $slots,
             'debug' => [
                 'server_time' => $now->format('Y-m-d H:i:s'),
+                'server_hour' => $now->hour,
                 'selected_date' => $date->format('Y-m-d'),
                 'is_today' => $date->isToday(),
-                'current_hour' => $now->hour,
-                'min_booking_hour' => $now->copy()->addHours(4)->hour,
+                'timezone' => config('app.timezone'),
+                'slots_count' => count($slots),
             ]
         ]);
     }
