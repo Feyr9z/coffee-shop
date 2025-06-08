@@ -69,8 +69,14 @@ class ReservationController extends Controller
         ]);
 
         // Format waktu dengan benar
-        $timeFormatted = Carbon::createFromFormat('H:i', $validated['time'])->format('H:i:s');
-
+        try {
+            $timeFormatted = Carbon::createFromFormat('H:i', $validated['time'])->format('H:i:s');
+        } catch (\Exception $e) {
+            \Log::error('Time format error: ' . $e->getMessage());
+            return back()
+                ->withInput()
+                ->withErrors(['time' => 'Invalid time format']);
+        }
         // Cek ketersediaan meja
         $isAvailable = !Reservation::where('table_id', $table->id)
             ->where('date', $validated['date'])

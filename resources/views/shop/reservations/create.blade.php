@@ -84,8 +84,33 @@
                                 </h3>
 
                                 <div class="space-y-4">
-                                    <!-- Date and Time fields remain the same -->
+                                      <div class="space-y-4">
+                                        <div>
+                                            <label for="date" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Date</label>
+                                            <input type="date" name="date" id="date"
+                                                min="{{ now()->toDateString() }}"
+                                                value="{{ old('date', now()->toDateString()) }}"
+                                                class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                                            @error('date')
+                                                <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                                            @enderror
+                                        </div>
 
+                                        <div>
+                                            <label for="time" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Time</label>
+                                            <select name="time" id="time"
+                                                class="w-full rounded-md border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                                                @foreach($timeSlots as $value => $label)
+                                                    <option value="{{ $value }}" {{ old('time') == $value ? 'selected' : '' }}>
+                                                        {{ $label }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                            @error('time')
+                                                <p class="mt-1 text-sm text-red-600 dark:text-red-400">{{ $message }}</p>
+                                            @enderror
+                                        </div>
+                                    </div>
                                     @if($tables->isNotEmpty())
                                         <div>
                                             <label for="table_id" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Select Table</label>
@@ -157,10 +182,23 @@
     @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            // Elements
+            const form = document.querySelector('form');
             const tableSelect = document.getElementById('table_id');
             const guestsInput = document.getElementById('guests');
             const maxGuestsDisplay = document.getElementById('max-guests-display');
+            const dateInput = document.getElementById('date');
+            const timeSelect = document.getElementById('time');
+            const submitButton = form.querySelector('button[type="submit"]');
 
+            // Set minimum date to today
+            const today = new Date().toISOString().split('T')[0];
+            dateInput.min = today;
+            if (!dateInput.value) {
+                dateInput.value = today;
+            }
+
+            // Update max guests based on selected table
             function updateMaxGuests() {
                 const selectedOption = tableSelect.options[tableSelect.selectedIndex];
                 const capacity = selectedOption.getAttribute('data-capacity');
@@ -178,11 +216,95 @@
                 }
             }
 
-            // Listen for table selection changes
-            tableSelect.addEventListener('change', updateMaxGuests);
+            // Form validation
+            function validateForm() {
+                let isValid = true;
+                const errors = [];
 
-            // Initial update
+                // Validate date
+                const selectedDate = new Date(dateInput.value);
+                const now = new Date();
+                if (selectedDate < now && selectedDate.toDateString() !== now.toDateString()) {
+                    errors.push('Please select a date from today onwards');
+                    isValid = false;
+                }
+
+                // Validate time
+                if (selectedDate.toDateString() === now.toDateString()) {
+                    const currentHour = now.getHours();
+                    const currentMinutes = now.getMinutes();
+                    const [hours, minutes] = timeSelect.value.split(':');
+
+                    if (parseInt(hours) < currentHour ||
+                        (parseInt(hours) === currentHour && parseInt(minutes) <= currentMinutes)) {
+                        errors.push('Please select a future time for today\'s reservations');
+                        isValid = false;
+                    }
+                }
+
+                // Validate guests
+                const guestsCount = parseInt(guestsInput.value);
+                const maxGuests = parseInt(guestsInput.getAttribute('max'));
+                if (isNaN(guestsCount) || guestsCount < 1) {
+                    errors.push('Please enter at least 1 guest');
+                    isValid = false;
+                } else if (guestsCount > maxGuests) {
+                    errors.push(`Maximum ${maxGuests} guests allowed for this table`);
+                    isValid = false;
+                }
+
+                // Display errors if any
+                const errorContainer = document.getElementById('form-errors');
+                if (errors.length > 0 && errorContainer) {
+                    errorContainer.innerHTML = errors.map(error => `<li>${error}</li>`).join('');
+                    errorContainer.closest('.bg-red-50').style.display = 'block';
+                } else if (errorContainer) {
+                    errorContainer.closest('.bg-red-50').style.display = 'none';
+                }
+
+                return isValid;
+            }
+
+            // Prevent form submission if validation fails
+            form.addEventListener('submit', function(e) {
+                if (!validateForm()) {
+                    e.preventDefault();
+                    return;
+                }
+
+                // Disable submit button to prevent double submission
+                submitButton.disabled = true;
+                submitButton.innerHTML = `
+                    <svg class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Processing...
+                `;
+            });
+
+            // Event listeners
+            tableSelect.addEventListener('change', updateMaxGuests);
+            dateInput.addEventListener('change', validateForm);
+            timeSelect.addEventListener('change', validateForm);
+            guestsInput.addEventListener('input', validateForm);
+
+            // Initial validation
             updateMaxGuests();
+            validateForm();
+
+            // Re-enable submit button if form submission fails
+            window.addEventListener('pageshow', function(event) {
+                if (event.persisted) {
+                    submitButton.disabled = false;
+                    submitButton.innerHTML = `
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                        </svg>
+                        Confirm Reservation
+                    `;
+                }
+            });
         });
     </script>
     @endpush
