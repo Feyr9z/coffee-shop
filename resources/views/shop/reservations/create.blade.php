@@ -240,19 +240,19 @@
                     const selectedDateTime = new Date(selectedDate);
                     selectedDateTime.setHours(hours, minutes, 0, 0);
 
-                    // For today's date, check 4-hour minimum
-                    if (isToday(selectedDate)) {
-                        const minTime = new Date(now.getTime() + (4 * 60 * 60 * 1000));
-                        if (selectedDateTime < minTime) {
-                            errors.push('Reservations must be made at least 4 hours in advance');
-                            isValid = false;
-                        }
-                    }
-
                     // Check business hours (10 AM - 10 PM)
                     if (hours < 10 || hours >= 22) {
                         errors.push('Please select a time between 10 AM and 10 PM');
                         isValid = false;
+                    }
+
+                    // Only apply 4-hour minimum for same-day reservations
+                    if (isToday(selectedDate)) {
+                        const nowPlus4Hours = new Date(now.getTime() + (4 * 60 * 60 * 1000));
+                        if (selectedDateTime < nowPlus4Hours) {
+                            errors.push('For same-day reservations, booking must be made at least 4 hours in advance');
+                            isValid = false;
+                        }
                     }
                 }
 
@@ -305,37 +305,91 @@
 
             // Add an event listener to refresh time slots when date changes
             dateInput.addEventListener('change', async function() {
-            try {
-                const response = await fetch(`/reservations/time-slots?date=${this.value}`);
-                const data = await response.json();
-                console.log('Server response:', data); // Debug info
+                try {
+                    // Store the currently selected time before updating
+                    const currentSelectedTime = timeSelect.value;
 
-                timeSelect.innerHTML = '';
-
-                if (Object.keys(data.slots).length === 0) {
-                    timeSelect.innerHTML = '<option value="">No available time slots</option>';
+                    // Show loading state and disable the select
                     timeSelect.disabled = true;
+                    timeSelect.innerHTML = '<option value="">Loading time slots...</option>';
 
-                    // Show a message if it's today and past closing time
-                    if (isToday(new Date(this.value))) {
-                        const errorDiv = document.createElement('div');
-                        errorDiv.className = 'mt-2 text-sm text-red-600';
-                        errorDiv.textContent = 'No more reservations available for today';
-                        timeSelect.parentNode.appendChild(errorDiv);
+                    // Clear any existing error messages
+                    const existingError = timeSelect.parentNode.querySelector('.text-red-600');
+                    if (existingError) {
+                        existingError.remove();
                     }
-                } else {
+
+                    // Get the CSRF token from the meta tag
+                    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+                    const response = await fetch(`/reservations/time-slots?date=${this.value}`, {
+                        method: 'GET',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-CSRF-TOKEN': csrfToken
+                        },
+                        credentials: 'same-origin'
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const data = await response.json();
+
+                    // Clear the select element
+                    timeSelect.innerHTML = '';
+
+                    // Handle no available slots
+                    if (!data.slots || Object.keys(data.slots).length === 0) {
+                        timeSelect.innerHTML = '<option value="">No available time slots</option>';
+                        timeSelect.disabled = true;
+
+                        if (isToday(new Date(this.value))) {
+                            const errorDiv = document.createElement('div');
+                            errorDiv.className = 'mt-2 text-sm text-red-600';
+                            errorDiv.textContent = 'No more reservations available for today';
+                            timeSelect.parentNode.appendChild(errorDiv);
+                        }
+                        return;
+                    }
+
+                    // Populate time slots
                     timeSelect.disabled = false;
+
+                    // Add a default option
+                    timeSelect.add(new Option('Select a time', '', true, false));
+
+                    // Add time slots
                     Object.entries(data.slots).forEach(([value, label]) => {
-                        const option = new Option(label, value);
+                        const option = new Option(label, value, false, value === currentSelectedTime);
                         timeSelect.add(option);
                     });
-                }
 
-                validateForm();
-            } catch (error) {
-                console.error('Error fetching time slots:', error);
-            }
-        });
+                    // Try to restore the previous selection if it exists in new options
+                    if (currentSelectedTime) {
+                        const matchingOption = Array.from(timeSelect.options).find(opt => opt.value === currentSelectedTime);
+                        if (matchingOption) {
+                            timeSelect.value = currentSelectedTime;
+                        } else {
+                            timeSelect.selectedIndex = 0; // Select the default "Select a time" option
+                        }
+                    }
+
+                    validateForm();
+                } catch (error) {
+                    console.error('Error fetching time slots:', error);
+
+                    timeSelect.innerHTML = '<option value="">Error loading time slots</option>';
+                    timeSelect.disabled = true;
+
+                    const errorDiv = document.createElement('div');
+                    errorDiv.className = 'mt-2 text-sm text-red-600';
+                    errorDiv.textContent = 'Failed to load time slots. Please try again or refresh the page.';
+                    timeSelect.parentNode.appendChild(errorDiv);
+                }
+            });
 
             // Prevent form submission if validation fails
             form.addEventListener('submit', function(e) {

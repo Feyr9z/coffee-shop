@@ -53,6 +53,18 @@ class ReservationController extends Controller
     {
         // Get table first for capacity validation
         $table = Table::findOrFail($request->table_id);
+        $user = auth()->user();
+
+        // Check maximum active reservations per user
+        $activeReservationsCount = Reservation::where('user_id', $user->id)
+            ->whereIn('status', ['pending', 'confirmed'])
+            ->count();
+
+        if ($activeReservationsCount >= 3) {
+            return back()
+                ->withInput()
+                ->withErrors(['error' => 'Maximum of 3 active reservations allowed per user']);
+        }
 
         $validated = $request->validate([
             'table_id' => 'required|exists:tables,id',
@@ -60,21 +72,40 @@ class ReservationController extends Controller
                 'required',
                 'date',
                 'after_or_equal:today',
+                function($attribute, $value, $fail) {
+                    // Check if date is within the next 30 days
+                    $maxDate = now()->addDays(30);
+                    if (Carbon::parse($value)->gt($maxDate)) {
+                        $fail('Reservations can only be made up to 30 days in advance.');
+                    }
+                }
             ],
             'time' => [
                 'required',
-                function ($attribute, $value, $fail) use ($request) {
+                function($attribute, $value, $fail) use ($request) {
                     try {
+                        $reservationDate = Carbon::parse($request->date);
                         $reservationDateTime = Carbon::parse($request->date . ' ' . $value);
-                        $minDateTime = Carbon::now()->addHours(4);
-                        $maxDateTime = Carbon::parse($request->date)->setTime(22, 0); // 10 PM closing time
+                        $now = Carbon::now();
 
-                        if ($reservationDateTime->lt($minDateTime)) {
-                            $fail('Reservations must be made at least 4 hours in advance.');
+                        // For same day reservations
+                        if ($reservationDate->isToday()) {
+                            $minDateTime = Carbon::now()->addHours(4);
+                            if ($reservationDateTime->lt($minDateTime)) {
+                                $fail('For same-day reservations, booking must be made at least 4 hours in advance.');
+                            }
                         }
 
-                        if ($reservationDateTime->gt($maxDateTime)) {
-                            $fail('Reservations cannot be made after closing time (10 PM).');
+                        // Check business hours and special hours for holidays/weekends
+                        $isWeekend = $reservationDate->isWeekend();
+                        $isHoliday = false; // Implement holiday check logic
+
+                        $openingHour = $isWeekend || $isHoliday ? 9 : 10; // Earlier opening on weekends/holidays
+                        $closingHour = $isWeekend || $isHoliday ? 23 : 22; // Later closing on weekends/holidays
+
+                        if ($reservationDateTime->hour < $openingHour || $reservationDateTime->hour >= $closingHour) {
+                            $fail('Please select a time between ' . $openingHour . ' AM and ' . $closingHour . ' PM' .
+                                  ($isWeekend ? ' (Weekend hours)' : ''));
                         }
 
                         // Validate 30-minute intervals
@@ -92,7 +123,7 @@ class ReservationController extends Controller
                 'min:1',
                 'max:'.$table->capacity
             ],
-            'notes' => 'nullable|string'
+            'notes' => 'nullable|string|max:500'
         ], [
             'guests.max' => 'The number of guests cannot exceed the table capacity of '.$table->capacity.' persons.'
         ]);
@@ -167,57 +198,53 @@ class ReservationController extends Controller
         $now = Carbon::now('Asia/Jakarta');
         $selectedDate = $date ? Carbon::parse($date, 'Asia/Jakarta') : $now->copy();
 
+        // Set opening and closing times
+        $openingHour = 10; // 10 AM
+        $closingHour = 22; // 10 PM
+
         // Debug info
         \Log::info('Time Debug', [
             'now' => $now->format('Y-m-d H:i:s'),
             'selected_date' => $selectedDate->format('Y-m-d'),
             'is_today' => $selectedDate->isToday(),
+            'is_future' => $selectedDate->isFuture(),
             'current_hour' => $now->hour
         ]);
 
-        // Set opening and closing times for the selected date
-        $openingHour = 10; // 10 AM
-        $closingHour = 22; // 10 PM
-
-        // If date is today
-        if ($selectedDate->isToday()) {
-            $currentHour = $now->hour;
-            $currentMinute = $now->minute;
-
-            // If current time is past closing time, return no slots
-            if ($currentHour >= $closingHour) {
-                \Log::info('No slots: Current time past closing', ['current_hour' => $currentHour]);
-                return [];
-            }
-
-            // Calculate minimum booking hour (current + 4 hours)
-            $minBookingTime = $now->copy()->addHours(4);
-
-            // If minimum booking time would be after closing, return no slots
-            if ($minBookingTime->hour >= $closingHour) {
-                \Log::info('No slots: Min booking time past closing', ['min_booking_hour' => $minBookingTime->hour]);
-                return [];
-            }
-
-            // Round up to next 30 minutes
-            $minBookingTime->minute = $minBookingTime->minute <= 30 ? 30 : 0;
-            $minBookingTime->addHour($minBookingTime->minute === 0 ? 1 : 0);
-
-            $startTime = $minBookingTime;
-        }
-        // If date is in the future
-        else if ($selectedDate->isFuture()) {
-            $startTime = $selectedDate->copy()->setTime($openingHour, 0, 0);
-        }
         // If date is in the past
-        else {
+        if ($selectedDate->lt($now->startOfDay())) {
             \Log::info('No slots: Date is in past');
             return [];
         }
 
+        // Set initial start and end times
+        if ($selectedDate->isToday()) {
+            // For today, start 4 hours from now
+            $startTime = $now->copy()->addHours(4);
+
+            // Round up to next 30 minutes
+            $startTime->minute = $startTime->minute <= 30 ? 30 : 0;
+            $startTime->addHour($startTime->minute === 0 ? 1 : 0);
+
+            // If start time would be after closing, return no slots
+            if ($startTime->hour >= $closingHour) {
+                \Log::info('No slots: Start time would be after closing', ['start_hour' => $startTime->hour]);
+                return [];
+            }
+
+            // Ensure start time is not before opening hour
+            if ($startTime->hour < $openingHour) {
+                $startTime = $selectedDate->copy()->setTime($openingHour, 0, 0);
+            }
+        } else {
+            // For future dates, start at opening time
+            $startTime = $selectedDate->copy()->setTime($openingHour, 0, 0);
+        }
+
+        // Set end time to closing time (10 PM)
         $endTime = $selectedDate->copy()->setTime($closingHour, 0, 0);
 
-        // Generate time slots
+        // Generate 30-minute interval slots
         while ($startTime->lt($endTime)) {
             $timeKey = $startTime->format('H:i');
             $slots[$timeKey] = $startTime->format('g:i A');
@@ -226,8 +253,10 @@ class ReservationController extends Controller
 
         \Log::info('Generated slots', [
             'count' => count($slots),
-            'first_slot' => array_key_first($slots),
-            'last_slot' => array_key_last($slots)
+            'first_slot' => array_key_first($slots) ?? 'none',
+            'last_slot' => array_key_last($slots) ?? 'none',
+            'is_future_date' => $selectedDate->isFuture(),
+            'slots' => $slots
         ]);
 
         return $slots;

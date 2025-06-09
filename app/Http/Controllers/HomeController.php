@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MenuItem;
+use App\Models\Rating;
 use Illuminate\Http\Request;
 
 class HomeController extends Controller
@@ -19,27 +20,19 @@ class HomeController extends Controller
             ->take(4)
             ->get();
 
-        // Dummy testimonials data (later can be moved to database)
-        $testimonials = [
-            (object)[
-                'name' => 'Sarah Johnson',
-                'avatar' => 'images/testimonials/avatar1.jpg',
-                'rating' => 5,
-                'content' => 'The best coffee Ive ever had! The atmosphere is so cozy and welcoming.'
-            ],
-            (object)[
-                'name' => 'Michael Chen',
-                'avatar' => 'images/testimonials/avatar2.jpg',
-                'rating' => 5,
-                'content' => 'Great place to work remotely. The staff is friendly and the coffee is amazing.'
-            ],
-            (object)[
-                'name' => 'Amanda Smith',
-                'avatar' => 'images/testimonials/avatar3.jpg',
-                'rating' => 4,
-                'content' => 'Love their seasonal specials and the ambiance is perfect for catching up with friends.'
-            ]
-        ];
+        // Get real ratings from database
+        $testimonials = Rating::with('user')
+            ->orderBy('created_at', 'desc')
+            ->take(3)
+            ->get()
+            ->map(function($rating) {
+                return (object)[
+                    'name' => $rating->user->name,
+                    'avatar' => $rating->user->avatar ?? 'images/testimonials/default-avatar.jpg',
+                    'rating' => $rating->rating,
+                    'content' => $rating->review
+                ];
+            });
 
         return view('home', compact('featuredProducts', 'testimonials'));
     }

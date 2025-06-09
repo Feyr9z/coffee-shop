@@ -58,6 +58,9 @@ Route::middleware(['auth'])->group(function () {
 
     // Reviews
     Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+
+    // Ratings
+    Route::post('/ratings', [Shop\RatingController::class, 'store'])->name('ratings.store');
 });
 
 /*

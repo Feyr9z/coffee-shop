@@ -152,6 +152,65 @@
         </div>
     </section>
 
+    <!-- Rating Section -->
+    <section class="py-16 bg-gray-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-bold text-gray-900">Rate Your Experience</h2>
+                <p class="mt-4 text-lg text-gray-600">Share your thoughts with us</p>
+            </div>
+
+            @auth
+                <div class="max-w-2xl mx-auto">
+                    <form action="{{ route('ratings.store') }}" method="POST" class="space-y-6">
+                        @csrf
+                        <div>
+                            <label for="rating" class="block text-sm font-medium text-gray-700 mb-2">Rating</label>
+                            <div class="flex space-x-2" x-data="{ rating: 0, hover: 0 }">
+                                @for ($i = 1; $i <= 5; $i++)
+                                    <div class="relative">
+                                        <input type="radio" id="rating{{ $i }}" name="rating" value="{{ $i }}"
+                                            class="sr-only peer" required
+                                            x-on:click="rating = {{ $i }}"
+                                            :checked="rating === {{ $i }}">
+                                        <label for="rating{{ $i }}"
+                                            class="block cursor-pointer"
+                                            x-on:mouseenter="hover = {{ $i }}"
+                                            x-on:mouseleave="hover = rating">
+                                            <svg class="w-8 h-8 transition-colors duration-200"
+                                                :class="(hover >= {{ $i }} || rating >= {{ $i }}) ? 'text-yellow-400' : 'text-gray-300'"
+                                                fill="currentColor" viewBox="0 0 20 20">
+                                                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
+                                            </svg>
+                                        </label>
+                                    </div>
+                                @endfor
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="review" class="block text-sm font-medium text-gray-700 mb-2">Your Review</label>
+                            <textarea id="review" name="review" rows="4"
+                                class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-[#C8A27A] focus:border-[#C8A27A]"
+                                placeholder="Tell us about your experience..."></textarea>
+                        </div>
+
+                        <div>
+                            <button type="submit"
+                                class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-[#C8A27A] hover:bg-[#B89165] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#C8A27A]">
+                                Submit Review
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            @else
+                <div class="text-center">
+                    <p class="text-gray-600">Please <a href="{{ route('login') }}" class="text-[#C8A27A] hover:underline">login</a> to leave a review.</p>
+                </div>
+            @endauth
+        </div>
+    </section>
+
     <!-- Testimonials -->
     <section class="py-16 bg-white">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
