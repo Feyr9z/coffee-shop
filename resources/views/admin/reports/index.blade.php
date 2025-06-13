@@ -7,34 +7,110 @@
 
     <div class="py-12">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+            @if(session('error'))
+                <div class="bg-red-50 border-l-4 border-red-400 p-4 mb-4">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-1-9v4a1 1 0 102 0V9a1 1 0 10-2 0zm0-4a1 1 0 112 0 1 1 0 01-2 0z" clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                        <div class="ml-3">
+                            <p class="text-sm text-red-700">{{ session('error') }}</p>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if($errors->any())
+                <div class="bg-red-50 border-l-4 border-red-400 p-4 mb-4">
+                    <div class="flex">
+                        <div class="flex-shrink-0">
+                            <svg class="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-1-9v4a1 1 0 102 0V9a1 1 0 10-2 0zm0-4a1 1 0 112 0 1 1 0 01-2 0z" clip-rule="evenodd" />
+                            </svg>
+                        </div>
+                        <div class="ml-3">
+                            <ul class="list-disc list-inside text-sm text-red-700">
+                            @foreach($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <!-- Generate Report Card -->
             <div class="bg-white dark:bg-gray-800 overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
-                    <form action="{{ route('admin.reports.generate') }}" method="POST">
+                    <form id="report-form" action="{{ route('admin.reports.generate') }}" method="POST" class="space-y-4">
                         @csrf
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <x-input-label for="report_type" :value="__('Report Type')" />
-                                <select id="report_type" name="report_type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm">
+                                <select id="report_type" name="report_type" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
+                                    <option value="">Select a report type</option>
                                     <option value="sales">Sales Report</option>
                                     <option value="products">Products Report</option>
+                                    <option value="categories">Categories Report</option>
                                     <option value="payments">Payments Report</option>
+                                    <option value="trends">Trending Items Report</option>
                                 </select>
+                                @error('report_type')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
                             </div>
 
                             <div>
-                                <x-input-label for="start_date" :value="__('Start Date')" />
-                                <x-text-input id="start_date" name="start_date" type="date" class="mt-1 block w-full" required />
+                                <x-input-label for="date_range" :value="__('Date Range')" />
+                                <select id="date_range" name="date_range" class="mt-1 block w-full border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 focus:border-indigo-500 dark:focus:border-indigo-600 focus:ring-indigo-500 dark:focus:ring-indigo-600 rounded-md shadow-sm" required>
+                                    <option value="">Select a date range</option>
+                                    <option value="today">Today</option>
+                                    <option value="yesterday">Yesterday</option>
+                                    <option value="this_week">This Week</option>
+                                    <option value="last_week">Last Week</option>
+                                    <option value="this_month">This Month</option>
+                                    <option value="last_month">Last Month</option>
+                                    <option value="custom">Custom Range</option>
+                                </select>
+                                @error('date_range')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
                             </div>
 
-                            <div>
-                                <x-input-label for="end_date" :value="__('End Date')" />
-                                <x-text-input id="end_date" name="end_date" type="date" class="mt-1 block w-full" required />
+                            <div id="custom_date_range" class="md:col-span-2 hidden">
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div>
+                                        <x-input-label for="start_date" :value="__('Start Date')" />
+                                        <x-text-input id="start_date" name="start_date" type="date" class="mt-1 block w-full" />
+                                        @error('start_date')
+                                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+
+                                    <div>
+                                        <x-input-label for="end_date" :value="__('End Date')" />
+                                        <x-text-input id="end_date" name="end_date" type="date" class="mt-1 block w-full" />
+                                        @error('end_date')
+                                            <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                        @enderror
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="md:col-span-2">
+                                <div class="flex items-center space-x-4">
+                                    <label class="inline-flex items-center">
+                                        <input type="checkbox" name="include_comparison" value="1" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
+                                        <span class="ml-2 text-sm text-gray-600 dark:text-gray-400">Include period comparison</span>
+                                    </label>
+                                </div>
                             </div>
                         </div>
 
                         <div class="flex items-center justify-end mt-4">
-                            <x-primary-button>
+                            <x-primary-button type="submit" id="generate-report">
                                 {{ __('Generate Report') }}
                             </x-primary-button>
                         </div>
@@ -141,36 +217,50 @@
     @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            const today = new Date();
+            const form = document.getElementById('report-form');
+            const dateRangeSelect = document.getElementById('date_range');
+            const customDateRange = document.getElementById('custom_date_range');
             const startDate = document.getElementById('start_date');
             const endDate = document.getElementById('end_date');
+            const generateBtn = document.getElementById('generate-report');
 
-            const formatDate = (date) => {
-                const d = new Date(date);
-                let month = '' + (d.getMonth() + 1);
-                let day = '' + d.getDate();
-                const year = d.getFullYear();
+            // Handle form submission
+            form.addEventListener('submit', function(e) {
+                // Show loading state
+                generateBtn.disabled = true;
+                generateBtn.innerHTML = 'Generating...';
 
-                if (month.length < 2) month = '0' + month;
-                if (day.length < 2) day = '0' + day;
+                // Make sure to return true to allow form submission
+                return true;
+            });
 
-                return [year, month, day].join('-');
-            };
-
-            startDate.value = formatDate(today);
-            endDate.value = formatDate(today);
-
-            startDate.addEventListener('change', function() {
-                if (endDate.value < this.value) {
-                    endDate.value = this.value;
+            // Handle date range selection
+            dateRangeSelect.addEventListener('change', function() {
+                if (this.value === 'custom') {
+                    customDateRange.classList.remove('hidden');
+                    startDate.setAttribute('required', 'required');
+                    endDate.setAttribute('required', 'required');
+                } else {
+                    customDateRange.classList.add('hidden');
+                    startDate.removeAttribute('required');
+                    endDate.removeAttribute('required');
                 }
             });
 
-            endDate.addEventListener('change', function() {
-                if (this.value < startDate.value) {
-                    this.value = startDate.value;
-                }
-            });
+            // Set initial state
+            if (dateRangeSelect.value === 'custom') {
+                customDateRange.classList.remove('hidden');
+                startDate.setAttribute('required', 'required');
+                endDate.setAttribute('required', 'required');
+            }
+
+            // Initialize date inputs with current date
+            if (!startDate.value) {
+                startDate.value = new Date().toISOString().split('T')[0];
+            }
+            if (!endDate.value) {
+                endDate.value = new Date().toISOString().split('T')[0];
+            }
         });
     </script>
     @endpush
