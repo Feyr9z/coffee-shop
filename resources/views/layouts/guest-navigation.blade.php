@@ -1,7 +1,8 @@
-<nav class="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 sticky top-0 z-50">
+<!-- Navigation Bar -->
+<nav x-data="{ open: false }" class="bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 sticky top-0 z-50">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
-            <div class="flex">
+            <div class="flex items-center">
                 <!-- Logo -->
                 <div class="shrink-0 flex items-center">
                     <a href="{{ route('home') }}" class="flex items-center space-x-2">
@@ -11,7 +12,7 @@
                 </div>
 
                 <!-- Navigation Links -->
-                <div class="hidden space-x-6 sm:-my-px sm:ml-8 sm:flex">
+                <div class="hidden space-x-8 sm:-my-px sm:ml-10 sm:flex">
                     @foreach([
                         ['route' => 'home', 'label' => 'Home'],
                         ['route' => 'menu.index', 'label' => 'Menu'],
@@ -35,8 +36,8 @@
                 </div>
             </div>
 
-            <!-- Right Side Navigation -->
-            <div class="hidden sm:flex sm:items-center space-x-4">
+            <!-- Right Side Navigation with increased spacing -->
+            <div class="hidden sm:flex sm:items-center sm:ml-10 space-x-4">
                 @auth
                     <div class="flex items-center space-x-4">
                         <!-- Cart Icon with smaller badge -->
@@ -72,8 +73,7 @@
                                 <x-slot name="trigger">
                                     <button class="flex items-center transition duration-150 ease-in-out
                                                  group hover:bg-coffee-50 dark:hover:bg-coffee-900/50 rounded-full p-1">
-                                        <div class="h-8 w-8 rounded-full bg-coffee-100 dark:bg-coffee-800
-                                                  flex items-center justify-center">
+                                        <div class="h-8 w-8 rounded-full bg-coffee-100 dark:bg-coffee-800 flex items-center justify-center">
                                             <span class="text-sm font-medium text-coffee-600 dark:text-coffee-400">
                                                 {{ substr(Auth::user()->name, 0, 1) }}
                                             </span>
@@ -159,8 +159,109 @@
     </div>
 
     <!-- Mobile menu -->
-    <div class="sm:hidden" x-show="open" @click.away="open = false">
-        <!-- Mobile navigation items here -->
+    <div :class="{'block': open, 'hidden': ! open}" class="sm:hidden">
+        <div class="pt-2 pb-3 space-y-1">
+            @foreach([
+                ['route' => 'home', 'label' => 'Home'],
+                ['route' => 'menu.index', 'label' => 'Menu'],
+                ['route' => 'about', 'label' => 'About'],
+                ['route' => 'gallery', 'label' => 'Gallery'],
+                ['route' => 'contact', 'label' => 'Contact']
+            ] as $link)
+                <x-responsive-nav-link :href="route($link['route'])" :active="request()->routeIs($link['route'])"
+                    class="block pl-3 pr-4 py-2 border-l-4 text-base font-medium
+                        {{ request()->routeIs($link['route'])
+                            ? 'border-coffee-400 text-coffee-700 bg-coffee-50 dark:bg-coffee-900/50 dark:text-coffee-300'
+                            : 'border-transparent text-gray-600 hover:text-gray-800 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-700' }}">
+                    {{ __($link['label']) }}
+                </x-responsive-nav-link>
+            @endforeach
+
+            <!-- Mobile Authentication Links -->
+            @auth
+                <div class="pt-4 pb-1 border-t border-gray-200 dark:border-gray-700">
+                    <div class="flex items-center px-4">
+                        <div class="flex-shrink-0">
+                            <div class="h-8 w-8 rounded-full bg-coffee-100 dark:bg-coffee-800 flex items-center justify-center">
+                                <span class="text-sm font-medium text-coffee-600 dark:text-coffee-400">
+                                    {{ substr(Auth::user()->name, 0, 1) }}
+                                </span>
+                            </div>
+                        </div>
+                        <div class="ml-3">
+                            <div class="font-medium text-base text-gray-800 dark:text-gray-200">{{ Auth::user()->name }}</div>
+                            <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 space-y-1">
+                        @if(Auth::user()->isAdmin())
+                            <x-responsive-nav-link :href="route('admin.dashboard')"
+                                class="block px-4 py-2 text-base font-medium text-coffee-600 dark:text-coffee-400
+                                       hover:bg-coffee-50 dark:hover:bg-coffee-900/50">
+                                {{ __('Admin Dashboard') }}
+                            </x-responsive-nav-link>
+                        @endif
+
+                        <x-responsive-nav-link :href="route('profile.edit')"
+                            class="block px-4 py-2 text-base font-medium text-coffee-600 dark:text-coffee-400
+                                   hover:bg-coffee-50 dark:hover:bg-coffee-900/50">
+                            {{ __('Profile') }}
+                        </x-responsive-nav-link>
+
+                        <x-responsive-nav-link :href="route('cart.index')"
+                            class="block px-4 py-2 text-base font-medium text-coffee-600 dark:text-coffee-400
+                                   hover:bg-coffee-50 dark:hover:bg-coffee-900/50">
+                            {{ __('Cart') }}
+                            @if(auth()->user()->cartItems()->count() > 0)
+                                <span class="ml-2 text-xs bg-red-500 text-white px-2 py-1 rounded-full">
+                                    {{ auth()->user()->cartItems()->count() }}
+                                </span>
+                            @endif
+                        </x-responsive-nav-link>
+
+                        <x-responsive-nav-link :href="route('reservations.create')"
+                            class="block px-4 py-2 text-base font-medium text-coffee-600 dark:text-coffee-400
+                                   hover:bg-coffee-50 dark:hover:bg-coffee-900/50">
+                            {{ __('Book Table') }}
+                        </x-responsive-nav-link>
+
+                        <!-- Authentication -->
+                        <form method="POST" action="{{ route('logout') }}" class="space-y-1">
+                            @csrf
+                            <x-responsive-nav-link :href="route('logout')"
+                                onclick="event.preventDefault(); this.closest('form').submit();"
+                                class="block px-4 py-2 text-base font-medium text-red-600 dark:text-red-400
+                                       hover:bg-red-50 dark:hover:bg-red-900/50">
+                                {{ __('Log Out') }}
+                            </x-responsive-nav-link>
+                        </form>
+                    </div>
+                </div>
+            @else
+                <div class="pt-4 pb-1 border-t border-gray-200 dark:border-gray-700">
+                    <div class="space-y-1">
+                        <x-responsive-nav-link :href="route('login')"
+                            class="block px-4 py-2 text-base font-medium text-coffee-600 dark:text-coffee-400
+                                   hover:bg-coffee-50 dark:hover:bg-coffee-900/50">
+                            {{ __('Login') }}
+                        </x-responsive-nav-link>
+
+                        <x-responsive-nav-link :href="route('register')"
+                            class="block px-4 py-2 text-base font-medium text-coffee-600 dark:text-coffee-400
+                                   hover:bg-coffee-50 dark:hover:bg-coffee-900/50">
+                            {{ __('Register') }}
+                        </x-responsive-nav-link>
+
+                        <button onclick="showLoginModal()"
+                            class="w-full text-left px-4 py-2 text-base font-medium text-coffee-600
+                                   dark:text-coffee-400 hover:bg-coffee-50 dark:hover:bg-coffee-900/50">
+                            {{ __('Book Table') }}
+                        </button>
+                    </div>
+                </div>
+            @endauth
+        </div>
     </div>
 </nav>
 
@@ -239,8 +340,16 @@
         }, 200);
     }
 
+    // Close modal on escape key
     document.addEventListener('keydown', function(event) {
         if (event.key === 'Escape') {
+            hideLoginModal();
+        }
+    });
+
+    // Close modal when clicking outside
+    document.getElementById('loginModal').addEventListener('click', function(event) {
+        if (event.target === this) {
             hideLoginModal();
         }
     });
