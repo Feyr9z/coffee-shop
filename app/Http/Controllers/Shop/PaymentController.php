@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Http\Controllers\Shop;
+
+use App\Http\Controllers\Controller;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Services\PaymentService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Midtrans\Config as MidtransConfig;
+
+class PaymentController extends Controller
+{
+    protected $paymentService;
+
+    public function __construct(PaymentService $paymentService)
+    {
+        $this->paymentService = $paymentService;
+    }
+
+    protected function clearCart()
+    {
+        auth()->user()->cartItems()->delete();
+    }
+
+    public function process(Order $order)
+    {
+        // Check if the order belongs to the current user
+        if ($order->user_id !== auth()->id()) {
+            return redirect()->route('orders.index')
+                ->with('error', 'Unauthorized access to order');
+        }
+
+        // Ensure we have a payment method
+        if (!$order->payment_method) {
+            return redirect()->route('checkout.index')
+                ->with('error', 'Please select a payment method');
+        }
+
+        // Create Midtrans transaction
+        $result = $this->paymentService->createTransaction($order, $order->payment_method);
+
+        if (!$result['success']) {
+            return back()->with('error', 'Failed to create payment transaction. Please try again.');
+        }
+
+        return view('shop.payments.process', [
+            'snapToken' => $result['snap_token'],
+            'order' => $order,
+            'payment' => $result['payment']
+        ]);
+    }
+
+    public function notification(Request $request)
+    {
+        $notification = json_decode($request->getContent());
+
+        Log::info('Payment Notification', ['data' => $notification]);
+
+        $result = $this->paymentService->handleCallback($notification);
+
+        if ($result) {
+            $payment = Payment::where('payment_reference', $notification->order_id)->first();
+            if ($payment && $payment->status === 'completed') {
+                // Clear cart on successful payment notification
+                $this->clearCart();
+            }
+        }
+
+        return response()->json(['success' => $result]);
+    }
+
+    public function finish(Request $request)
+    {
+        \Log::info('Payment Finish Request:', $request->all());
+
+        $payment = Payment::with('order.user')->where('payment_reference', $request->order_id)->first();
+
+        if (!$payment) {
+            return redirect()->route('orders.index')
+                ->with('error', 'Payment not found');
+        }
+
+        // Force clear cart for the user
+        if ($payment->order->user) {
+            $payment->order->user->cartItems()->delete();
+        }
+
+        // Update payment status based on transaction_status from Midtrans
+        if ($request->has('transaction_status')) {
+            $status = match ($request->transaction_status) {
+                'capture', 'settlement' => 'completed',
+                'pending' => 'pending',
+                'deny', 'cancel', 'expire' => 'failed',
+                default => $payment->status,
+            };
+
+            $payment->update([
+                'status' => $status,
+                'transaction_id' => $request->transaction_id ?? null,
+                'payment_type' => $request->payment_type ?? null,
+            ]);
+
+            // Update order payment status
+            $payment->order->update(['payment_status' => $status]);
+
+            // Clear cart for successful payments
+            if ($status === 'completed') {
+                $this->clearCart();
+            }
+        }
+
+        if ($payment->status === 'completed') {
+            return redirect()->route('orders.show', $payment->order_id)
+                ->with('success', 'Thank you! Your payment has been completed successfully.');
+        }
+
+        return redirect()->route('orders.show', $payment->order_id)
+            ->with('info', 'Your payment is being processed. We will notify you once it is confirmed.');
+    }
+
+    public function error()
+    {
+        return redirect()->route('orders.index')
+            ->with('error', 'Payment failed. Please try again.');
+    }
+
+    public function cancel()
+    {
+        return redirect()->route('orders.index')
+            ->with('info', 'Payment was cancelled. Your cart items are still saved.');
+    }
+}

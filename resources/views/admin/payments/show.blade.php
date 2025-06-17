@@ -87,6 +87,46 @@
                             <p>Last updated by: {{ $payment->updater->name }} on {{ $payment->updated_at->format('d M Y H:i') }}</p>
                         @endif
                     </div>
+
+                    <div class="mt-6 border-t pt-6">
+                        <h3 class="text-lg font-medium mb-4">Midtrans Payment Details</h3>
+                        <dl class="grid grid-cols-1 gap-4">
+                            @if(isset($payment->midtrans_data['payment_type']))
+                                <div>
+                                    <dt class="text-sm font-medium text-gray-500">Payment Type</dt>
+                                    <dd class="mt-1 text-sm text-gray-900">{{ ucfirst(str_replace('_', ' ', $payment->midtrans_data['payment_type'])) }}</dd>
+                                </div>
+                            @endif
+
+                            @if(isset($payment->midtrans_data['transaction_time']))
+                                <div>
+                                    <dt class="text-sm font-medium text-gray-500">Transaction Time</dt>
+                                    <dd class="mt-1 text-sm text-gray-900">{{ $payment->midtrans_data['transaction_time'] }}</dd>
+                                </div>
+                            @endif
+
+                            @if(isset($payment->midtrans_data['transaction_status']))
+                                <div>
+                                    <dt class="text-sm font-medium text-gray-500">Transaction Status</dt>
+                                    <dd class="mt-1 text-sm text-gray-900">{{ ucfirst($payment->midtrans_data['transaction_status']) }}</dd>
+                                </div>
+                            @endif
+
+                            @if(isset($payment->midtrans_data['bank']))
+                                <div>
+                                    <dt class="text-sm font-medium text-gray-500">Bank</dt>
+                                    <dd class="mt-1 text-sm text-gray-900">{{ strtoupper($payment->midtrans_data['bank']) }}</dd>
+                                </div>
+                            @endif
+
+                            @if(isset($payment->midtrans_data['va_number']))
+                                <div>
+                                    <dt class="text-sm font-medium text-gray-500">Virtual Account Number</dt>
+                                    <dd class="mt-1 text-sm text-gray-900">{{ $payment->midtrans_data['va_number'] }}</dd>
+                                </div>
+                            @endif
+                        </dl>
+                    </div>
                 </div>
             </div>
         </div>

@@ -42,6 +42,27 @@ class Order extends Model
     const TYPE_TAKEAWAY = 'takeaway';
     const TYPE_DELIVERY = 'delivery';
 
+    const PAYMENT_CASH = 'cash';
+    const PAYMENT_TRANSFER = 'transfer';
+    const PAYMENT_GOPAY = 'gopay';
+    const PAYMENT_DANA = 'dana';
+    const PAYMENT_OVO = 'ovo';
+    const PAYMENT_SHOPEEPAY = 'shopeepay';
+    const PAYMENT_BANK_TRANSFER = 'bank_transfer';
+
+    public static function getValidPaymentMethods(): array
+    {
+        return [
+            self::PAYMENT_CASH,
+            self::PAYMENT_TRANSFER,
+            self::PAYMENT_GOPAY,
+            self::PAYMENT_DANA,
+            self::PAYMENT_OVO,
+            self::PAYMENT_SHOPEEPAY,
+            self::PAYMENT_BANK_TRANSFER,
+        ];
+    }
+
     protected $casts = [
         'subtotal' => 'decimal:2',
         'tax_amount' => 'decimal:2',
@@ -82,7 +103,18 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
-    public function payments(): HasMany
+    /**
+     * Get the last payment for this order
+     */
+    public function latestPayment()
+    {
+        return $this->hasOne(Payment::class)->latest();
+    }
+
+    /**
+     * Get all payments for this order
+     */
+    public function payments()
     {
         return $this->hasMany(Payment::class);
     }
@@ -100,9 +132,26 @@ class Order extends Model
             ->sum('total_amount');
     }
 
+    /**
+     * Calculate the remaining amount to be paid
+     */
     public function getRemainingAmountAttribute()
     {
-        return $this->total_amount - $this->total_paid;
+        $paidAmount = $this->payments()
+            ->where('status', 'completed')
+            ->sum('total_amount');
+
+        return max(0, $this->total_amount - $paidAmount);
+    }
+
+    /**
+     * Check if order can accept new payments
+     */
+    public function canAcceptPayment()
+    {
+        return $this->payment_status !== 'paid' &&
+               !in_array($this->status, ['cancelled', 'refunded']) &&
+               $this->remaining_amount > 0;
     }
 
     public function getPaymentStatusAttribute()
@@ -199,6 +248,20 @@ class Order extends Model
             'processing' => 'bg-blue-100 text-blue-800',
             'completed' => 'bg-green-100 text-green-800',
             'cancelled' => 'bg-red-100 text-red-800',
+            default => 'bg-gray-100 text-gray-800',
+        };
+    }
+
+    /**
+     * Get payment status badge class
+     */
+    public function getPaymentStatusBadgeAttribute()
+    {
+        return match($this->payment_status) {
+            'paid' => 'bg-green-100 text-green-800',
+            'pending' => 'bg-yellow-100 text-yellow-800',
+            'failed' => 'bg-red-100 text-red-800',
+            'refunded' => 'bg-gray-100 text-gray-800',
             default => 'bg-gray-100 text-gray-800',
         };
     }

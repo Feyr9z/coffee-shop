@@ -124,14 +124,73 @@
                                 <!-- Payment Method -->
                                 <div class="bg-gray-50/50 rounded-xl p-6 border border-gray-100">
                                     <h3 class="text-sm font-medium text-gray-900 mb-4">Payment Method</h3>
-                                    <select name="payment_method" id="payment_method" required
-                                            class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-coffee-500 focus:ring-coffee-500">
-                                        <option value="">Select payment method</option>
-                                        <option value="cash" {{ old('payment_method') == 'cash' ? 'selected' : '' }}>Cash</option>
-                                        <option value="transfer" {{ old('payment_method') == 'transfer' ? 'selected' : '' }}>Transfer</option>
-                                    </select>
+                                    <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                        <label class="relative flex cursor-pointer">
+                                            <input type="radio" name="payment_method" value="cash" class="peer sr-only" {{ old('payment_method') == 'cash' ? 'checked' : '' }}>
+                                            <div class="w-full rounded-lg border-2 p-4 peer-checked:border-coffee-600 peer-checked:ring-1 peer-checked:ring-coffee-600">
+                                                <div class="flex items-center justify-center">
+                                                    <svg class="h-6 w-6 text-gray-600 peer-checked:text-coffee-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                                                    </svg>
+                                                </div>
+                                                <p class="mt-2 text-center text-sm font-medium">Cash</p>
+                                            </div>
+                                        </label>
+
+                                        <label class="relative flex cursor-pointer">
+                                            <input type="radio" name="payment_method" value="gopay" class="peer sr-only" {{ old('payment_method') == 'gopay' ? 'checked' : '' }}>
+                                            <div class="w-full rounded-lg border-2 p-4 peer-checked:border-coffee-600 peer-checked:ring-1 peer-checked:ring-coffee-600">
+                                                <div class="flex items-center justify-center">
+                                                    <img src="{{ asset('images/payment/gopay.png') }}" alt="GoPay" class="h-6">
+                                                </div>
+                                                <p class="mt-2 text-center text-sm font-medium">GoPay</p>
+                                            </div>
+                                        </label>
+
+                                        <label class="relative flex cursor-pointer">
+                                            <input type="radio" name="payment_method" value="dana" class="peer sr-only" {{ old('payment_method') == 'dana' ? 'checked' : '' }}>
+                                            <div class="w-full rounded-lg border-2 p-4 peer-checked:border-coffee-600 peer-checked:ring-1 peer-checked:ring-coffee-600">
+                                                <div class="flex items-center justify-center">
+                                                    <img src="{{ asset('images/payment/dana.png') }}" alt="DANA" class="h-6">
+                                                </div>
+                                                <p class="mt-2 text-center text-sm font-medium">DANA</p>
+                                            </div>
+                                        </label>
+
+                                        <label class="relative flex cursor-pointer">
+                                            <input type="radio" name="payment_method" value="ovo" class="peer sr-only" {{ old('payment_method') == 'ovo' ? 'checked' : '' }}>
+                                            <div class="w-full rounded-lg border-2 p-4 peer-checked:border-coffee-600 peer-checked:ring-1 peer-checked:ring-coffee-600">
+                                                <div class="flex items-center justify-center">
+                                                    <img src="{{ asset('images/payment/ovo.png') }}" alt="OVO" class="h-6">
+                                                </div>
+                                                <p class="mt-2 text-center text-sm font-medium">OVO</p>
+                                            </div>
+                                        </label>
+
+                                        <label class="relative flex cursor-pointer">
+                                            <input type="radio" name="payment_method" value="shopeepay" class="peer sr-only" {{ old('payment_method') == 'shopeepay' ? 'checked' : '' }}>
+                                            <div class="w-full rounded-lg border-2 p-4 peer-checked:border-coffee-600 peer-checked:ring-1 peer-checked:ring-coffee-600">
+                                                <div class="flex items-center justify-center">
+                                                    <img src="{{ asset('images/payment/shopeepay.png') }}" alt="ShopeePay" class="h-6">
+                                                </div>
+                                                <p class="mt-2 text-center text-sm font-medium">ShopeePay</p>
+                                            </div>
+                                        </label>
+
+                                        <label class="relative flex cursor-pointer">
+                                            <input type="radio" name="payment_method" value="bank_transfer" class="peer sr-only" {{ old('payment_method') == 'bank_transfer' ? 'checked' : '' }}>
+                                            <div class="w-full rounded-lg border-2 p-4 peer-checked:border-coffee-600 peer-checked:ring-1 peer-checked:ring-coffee-600">
+                                                <div class="flex items-center justify-center">
+                                                    <svg class="h-6 w-6 text-gray-600 peer-checked:text-coffee-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                                                    </svg>
+                                                </div>
+                                                <p class="mt-2 text-center text-sm font-medium">Bank Transfer</p>
+                                            </div>
+                                        </label>
+                                    </div>
                                     @error('payment_method')
-                                        <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
                                     @enderror
                                 </div>
                             </form>

@@ -82,6 +82,7 @@ class ReservationController extends Controller
             ],
             'time' => [
                 'required',
+                'date_format:H:i',
                 function($attribute, $value, $fail) use ($request) {
                     try {
                         $reservationDate = Carbon::parse($request->date);
@@ -96,24 +97,14 @@ class ReservationController extends Controller
                             }
                         }
 
-                        // Check business hours and special hours for holidays/weekends
-                        $isWeekend = $reservationDate->isWeekend();
-                        $isHoliday = false; // Implement holiday check logic
-
-                        $openingHour = $isWeekend || $isHoliday ? 9 : 10; // Earlier opening on weekends/holidays
-                        $closingHour = $isWeekend || $isHoliday ? 23 : 22; // Later closing on weekends/holidays
-
-                        if ($reservationDateTime->hour < $openingHour || $reservationDateTime->hour >= $closingHour) {
-                            $fail('Please select a time between ' . $openingHour . ' AM and ' . $closingHour . ' PM' .
-                                  ($isWeekend ? ' (Weekend hours)' : ''));
+                        // Check business hours (10 AM - 10 PM)
+                        $hour = (int)explode(':', $value)[0];
+                        if ($hour < 10 || $hour >= 22) {
+                            $fail('Reservations are only available between 10 AM and 10 PM.');
                         }
 
-                        // Validate 30-minute intervals
-                        if ($reservationDateTime->minute % 30 !== 0) {
-                            $fail('Reservation time must be in 30-minute intervals.');
-                        }
                     } catch (\Exception $e) {
-                        $fail('Invalid reservation time.');
+                        $fail('Invalid time format.');
                     }
                 }
             ],
@@ -121,72 +112,41 @@ class ReservationController extends Controller
                 'required',
                 'integer',
                 'min:1',
-                'max:'.$table->capacity
+                function($attribute, $value, $fail) use ($table) {
+                    if ($value > $table->capacity) {
+                        $fail("The number of guests cannot exceed the table's capacity of {$table->capacity}.");
+                    }
+                }
             ],
             'notes' => 'nullable|string|max:500'
-        ], [
-            'guests.max' => 'The number of guests cannot exceed the table capacity of '.$table->capacity.' persons.'
         ]);
 
-        // Format waktu dengan benar
         try {
-            $timeFormatted = Carbon::createFromFormat('H:i', $validated['time'])->format('H:i:s');
-        } catch (\Exception $e) {
-            \Log::error('Time format error: ' . $e->getMessage());
-            return back()
-                ->withInput()
-                ->withErrors(['time' => 'Invalid time format']);
-        }
-        // Cek ketersediaan meja
-        $isAvailable = !Reservation::where('table_id', $table->id)
-            ->where('date', $validated['date'])
-            ->where('time', $timeFormatted)
-            ->whereIn('status', ['pending', 'confirmed'])
-            ->exists();
-
-        if (!$isAvailable) {
-            return back()
-                ->withErrors(['table_id' => 'This table is no longer available for the selected time.'])
-                ->withInput();
-        }
-
-        try {
-            // Mulai transaction untuk memastikan semua operasi berhasil
-            \DB::beginTransaction();
-
-            // Get authenticated user
-            $user = auth()->user();
-
-            // Buat reservasi
+            // Create the reservation
             $reservation = Reservation::create([
-                'user_id' => $user->id,
+                'user_id' => auth()->id(),
                 'table_id' => $validated['table_id'],
-                'customer_name' => $user->name,
-                'customer_email' => $user->email,
                 'date' => $validated['date'],
-                'time' => $timeFormatted, // Gunakan format waktu yang sudah diformat
+                'time' => $validated['time'],
                 'guest_count' => $validated['guests'],
-                'notes' => $validated['notes'],
-                'status' => 'pending',
-                'created_by' => $user->id,
-                'updated_by' => $user->id
+                'notes' => $validated['notes'] ?? null,
+                'status' => 'pending', // Will be updated to confirmed after payment
+                'deposit_status' => 'pending',
+                'created_by' => auth()->id()
             ]);
 
-            // Update status meja hanya jika reservasi berhasil dibuat
-            $table->update(['status' => 'reserved']);
-
-            \DB::commit();
-
-            return redirect()
-                ->route('reservations.show', $reservation)
-                ->with('success', 'Reservation created successfully! Please wait for confirmation.');
+            // Redirect to payment process
+            return redirect()->route('reservations.payment.process', $reservation);
 
         } catch (\Exception $e) {
-            \DB::rollBack();
+            logger()->error('Failed to create reservation', [
+                'error' => $e->getMessage(),
+                'data' => $request->all()
+            ]);
 
             return back()
                 ->withInput()
-                ->withErrors(['error' => 'Failed to create reservation. Please try again.']);
+                ->with('error', 'Unable to create reservation. Please try again.');
         }
     }
 

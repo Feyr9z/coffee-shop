@@ -21,18 +21,25 @@ class Reservation extends Model
         'notes',
         'status',
         'created_by',
-        'updated_by'
+        'updated_by',
+        'deposit_amount',
+        'deposit_status',
+        'payment_id',
+        'deposit_paid_at'
     ];
 
     protected $casts = [
         'date' => 'date',
         'time' => 'datetime:H:i:s',
+        'deposit_paid_at' => 'datetime',
+        'deposit_amount' => 'decimal:2'
     ];
 
     protected $appends = [
         'formatted_date',
         'formatted_time',
-        'status_badge'
+        'status_badge',
+        'deposit_status_badge'
     ];
 
     // Relationships
@@ -56,6 +63,11 @@ class Reservation extends Model
         return $this->belongsTo(User::class, 'updated_by');
     }
 
+    public function payment()
+    {
+        return $this->belongsTo(Payment::class);
+    }
+
     // Accessors
     public function getFormattedDateAttribute()
     {
@@ -74,6 +86,16 @@ class Reservation extends Model
             'pending' => 'bg-yellow-100 text-yellow-800',
             'cancelled' => 'bg-red-100 text-red-800',
             'completed' => 'bg-blue-100 text-blue-800',
+            default => 'bg-gray-100 text-gray-800'
+        };
+    }
+
+    public function getDepositStatusBadgeAttribute()
+    {
+        return match($this->deposit_status) {
+            'paid' => 'bg-green-100 text-green-800',
+            'pending' => 'bg-yellow-100 text-yellow-800',
+            'refunded' => 'bg-blue-100 text-blue-800',
             default => 'bg-gray-100 text-gray-800'
         };
     }
@@ -173,5 +195,29 @@ class Reservation extends Model
             return $updater && $updater->role === 'customer';
         }
         return false;
+    }
+
+    public function isDepositPaid(): bool
+    {
+        return $this->deposit_status === 'paid';
+    }
+
+    public function isDepositRefundable(): bool
+    {
+        if (!$this->isDepositPaid()) {
+            return false;
+        }
+
+        // Parse reservation date time properly
+        $reservationDateTime = Carbon::parse($this->date->format('Y-m-d') . ' ' . $this->time->format('H:i:s'));
+        $now = Carbon::now();
+
+        // Check if cancellation is at least 24 hours before reservation
+        return $now->diffInHours($reservationDateTime, false) >= 24;
+    }
+
+    public function getDepositAmountFormatted(): string
+    {
+        return 'IDR ' . number_format($this->deposit_amount ?? 0, 0, ',', '.');
     }
 }

@@ -10,6 +10,27 @@ class Payment extends Model
 {
     use HasFactory;
 
+    const METHOD_CASH = 'cash';
+    const METHOD_TRANSFER = 'transfer';
+    const METHOD_GOPAY = 'gopay';
+    const METHOD_DANA = 'dana';
+    const METHOD_OVO = 'ovo';
+    const METHOD_SHOPEEPAY = 'shopeepay';
+    const METHOD_BANK_TRANSFER = 'bank_transfer';
+
+    public static function getValidPaymentMethods(): array
+    {
+        return [
+            self::METHOD_CASH,
+            self::METHOD_TRANSFER,
+            self::METHOD_GOPAY,
+            self::METHOD_DANA,
+            self::METHOD_OVO,
+            self::METHOD_SHOPEEPAY,
+            self::METHOD_BANK_TRANSFER,
+        ];
+    }
+
     protected $fillable = [
         'order_id',
         'amount',

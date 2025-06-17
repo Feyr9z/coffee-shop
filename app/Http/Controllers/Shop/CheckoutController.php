@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Table;
 use App\Models\Reservation;
+use App\Services\PaymentService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -65,19 +66,25 @@ class CheckoutController extends Controller
         ));
     }
 
+    protected $paymentService;
+
+    public function __construct(PaymentService $paymentService)
+    {
+        $this->paymentService = $paymentService;
+    }
+
     public function store(Request $request)
     {
         try {
             DB::beginTransaction();
 
             $user = auth()->user();
-
             // Validasi dasar
             $rules = [
                 'order_type' => 'required|in:dine-in,takeaway,delivery',
                 'phone' => 'required|string|max:20',
                 'notes' => 'nullable|string|max:1000',
-                'payment_method' => 'required|in:cash,transfer',
+                'payment_method' => 'required|in:' . implode(',', Order::getValidPaymentMethods()),
             ];
 
             // Validasi khusus berdasarkan order_type
@@ -167,8 +174,8 @@ class CheckoutController extends Controller
                 'email' => $user->email,
                 'phone' => $request->phone,
                 'notes' => $request->notes,
-                'payment_method' => $request->payment_method,
                 'status' => 'pending',
+                'payment_status' => 'pending',
                 'subtotal' => $subtotal,
                 'tax_amount' => $tax,
                 'total_amount' => $total,
@@ -219,13 +226,13 @@ class CheckoutController extends Controller
                 ]);
             }
 
-            // Kosongkan cart
-            $user->cartItems()->delete();
-
             DB::commit();
 
-            return redirect()->route('orders.show', $order)
-                        ->with('success', 'Order placed successfully!');
+            // Store payment method in order
+            $order->update(['payment_method' => $request->payment_method]);
+
+            // Redirect to payment process
+            return redirect()->route('payment.process', ['order' => $order->id]);
 
         } catch (\Exception $e) {
             DB::rollBack();
@@ -234,8 +241,7 @@ class CheckoutController extends Controller
                 'trace' => $e->getTraceAsString(),
                 'request_data' => $request->all()
             ]);
-            return back()->with('error', 'Something went wrong! Please try again. Error: ' . $e->getMessage())
-                        ->withInput();
+            return back()->with('error', 'An error occurred while processing your order. Please try again.');
         }
     }
 }
