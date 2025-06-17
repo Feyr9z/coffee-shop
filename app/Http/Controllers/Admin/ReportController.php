@@ -69,6 +69,21 @@ class ReportController extends Controller
             'total_tax' => $dailySales->sum('total_tax')
         ];
 
+        // Top Products
+        $topProducts = DB::table('order_items')
+            ->join('orders', 'order_items.order_id', '=', 'orders.id')
+            ->join('menu_items', 'order_items.menu_item_id', '=', 'menu_items.id')
+            ->where('orders.created_at', '>=', $startOfMonth)
+            ->select(
+                'menu_items.name',
+                DB::raw('SUM(order_items.quantity) as total_quantity'),
+                DB::raw('SUM(order_items.subtotal) as total_revenue')
+            )
+            ->groupBy('menu_items.id', 'menu_items.name')
+            ->orderBy('total_quantity', 'desc')
+            ->limit(5)
+            ->get();
+
         // Weekly Sales
         $weeklySales = DB::table('orders')
             ->where('created_at', '>=', $startOfWeek)
@@ -128,101 +143,129 @@ class ReportController extends Controller
 
     public function generate(Request $request)
     {
-        $rules = [
-            'report_type' => 'required|in:sales,products,payments,categories,trends',
-            'date_range' => 'required|in:today,yesterday,this_week,last_week,this_month,last_month,custom',
-            'start_date' => 'required_if:date_range,custom|date',
-            'end_date' => 'required_if:date_range,custom|date|after_or_equal:start_date',
-            'include_comparison' => 'boolean',
-            'cache_duration' => 'integer|min:0|max:1440' // Cache duration in minutes
-        ];
+        // Debug ALL request information
+        \Log::info('Report generation request details:', [
+            'all' => $request->all(),
+            'input' => $request->input(),
+            'post' => $_POST,
+            'method' => $request->method(),
+            'has_type' => $request->has('type'),
+            'has_format' => $request->has('format'),
+            'type' => $request->input('type'),
+            'format' => $request->input('format'),
+            'content_type' => $request->header('Content-Type')
+        ]);
 
-        // Only require export_format when actually exporting
-        if ($request->has('export_format')) {
-            $rules['export_format'] = 'required|in:pdf,excel,csv';
-        }
+        try {
+            $validated = $request->validate([
+                'type' => 'required|in:sales,products',
+                'format' => 'required|in:pdf,excel,csv',
+                'date_range' => 'required|string',
+                'start_date' => 'required_if:date_range,custom|date',
+                'end_date' => 'required_if:date_range,custom|date|after_or_equal:start_date',
+                'action' => 'required|in:download,preview' // New validation rule for action
+            ]);
 
-        $request->validate($rules);
+            \Log::info('Validated data:', $validated);
 
-        // Get date range
-        [$startDate, $endDate] = $this->getDateRange(
-            $request->date_range,
-            $request->filled('start_date') ? Carbon::parse($request->start_date)->startOfDay() : null,
-            $request->filled('end_date') ? Carbon::parse($request->end_date)->endOfDay() : null
-        );
+            [$startDate, $endDate] = $this->getDateRange(
+                $request->date_range,
+                $request->start_date ? Carbon::parse($request->start_date) : null,
+                $request->end_date ? Carbon::parse($request->end_date) : null
+            );
 
-        // Generate cache key
-        $cacheKey = "report_{$request->report_type}_{$startDate->timestamp}_{$endDate->timestamp}";
-        $cacheDuration = $request->input('cache_duration', 60); // Default 60 minutes
+            $data = $request->type === 'sales'
+                ? $this->getSalesReport($startDate, $endDate)
+                : $this->getProductsReport($startDate, $endDate);
 
-        // Prepare view data
-        $viewData = [
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-            'comparison_enabled' => $request->boolean('include_comparison', false)
-        ];
+            // Add date range to data
+            $data['start_date'] = $startDate;
+            $data['end_date'] = $endDate;
 
-        // Get report data based on type
-        switch ($request->report_type) {
-            case 'sales':
-                $data = $this->getSalesReport($startDate, $endDate);
-                if ($request->boolean('include_comparison')) {
-                    $data['hourly_breakdown'] = $this->getHourlySalesBreakdown($startDate, $endDate);
+            $fileName = sprintf(
+                '%s-report-%s-%s.%s',
+                $request->type,
+                $startDate->format('Y-m-d'),
+                $endDate->format('Y-m-d'),
+                $request->format === 'excel' ? 'xlsx' : $request->format
+            );
+
+            try {
+                // For preview action, return the view
+                if ($request->action === 'preview') {
+                    if ($request->format === 'pdf') {
+                        $pdf = PDF::loadView("exports.{$request->type}-report", $data);
+                        return $pdf->stream($fileName);
+                    } elseif (in_array($request->format, ['excel', 'csv'])) {
+                        // For Excel/CSV preview, show a table view
+                        return view('admin.reports.preview', [
+                            'type' => $request->type,
+                            'format' => $request->format,
+                            'data' => $data,
+                            'start_date' => $startDate,
+                            'end_date' => $endDate
+                        ]);
+                    }
                 }
-                $view = 'admin.reports.sales';
-                break;
 
-            case 'products':
-                $data = $this->getProductsReport($startDate, $endDate);
-                $view = 'admin.reports.products';
-                break;
+                // For download action, proceed with file download
+                switch ($request->format) {
+                    case 'pdf':
+                        $pdf = PDF::loadView("exports.{$request->type}-report", $data);
+                        return $pdf->download($fileName);
 
-            case 'payments':
-                $data = $this->getPaymentsReport($startDate, $endDate);
-                $view = 'admin.reports.payments';
-                break;
+                    case 'excel':
+                        $exportClass = "App\\Exports\\" . ucfirst($request->type) . "Report";
+                        return Excel::download(new $exportClass($data), $fileName);
 
-            case 'categories':
-                $data = [
-                    'categories' => $this->getCategoryReport($startDate, $endDate)
-                ];
-                $view = 'admin.reports.categories';
-                break;
+                    case 'csv':
+                        $exportClass = "App\\Exports\\" . ucfirst($request->type) . "Report";
+                        return Excel::download(new $exportClass($data), $fileName, \Maatwebsite\Excel\Excel::CSV);
 
-            case 'trends':
-                $data = [
-                    'trending_items' => $this->getTrendingItems($startDate, $endDate)
-                ];
-                $view = 'admin.reports.trends';
-                break;
-
-            default:
-                return redirect()->back()->with('error', 'Invalid report type selected');
+                    default:
+                        return back()->with('error', 'Invalid export format selected.');
+                }
+            } catch (\Exception $e) {
+                \Log::error('Export generation failed:', ['error' => $e->getMessage(), 'trace' => $e->getTraceAsString()]);
+                return back()->with('error', 'Failed to generate report. Please try again.');
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            \Log::error('Validation failed:', ['errors' => $e->errors()]);
+            return back()->withErrors($e->errors())->withInput();
         }
+    }
 
-        // Merge all data
-        $viewData = array_merge($viewData, $data);
+    protected function handleExport($data, $type, $format)
+    {
+        try {
+            $filename = $type . '-report-' . now()->format('Y-m-d');
 
-        // Store in cache if duration is greater than 0
-        if ($cacheDuration > 0) {
-            Cache::put($cacheKey, $viewData, Carbon::now()->addMinutes($cacheDuration));
+            switch ($format) {
+                case 'pdf':
+                    $pdf = Pdf::loadView("exports.{$type}-report", $data);
+                    return $pdf->download($filename . '.pdf');
+
+                case 'excel':
+                    $exportClass = "App\\Exports\\" . ucfirst($type) . "Report";
+                    if (!class_exists($exportClass)) {
+                        throw new \RuntimeException("Export class {$exportClass} not found");
+                    }
+                    return Excel::download(new $exportClass($data), $filename . '.xlsx');
+
+                case 'csv':
+                    $exportClass = "App\\Exports\\" . ucfirst($type) . "Report";
+                    if (!class_exists($exportClass)) {
+                        throw new \RuntimeException("Export class {$exportClass} not found");
+                    }
+                    return Excel::download(new $exportClass($data), $filename . '.csv');
+
+                default:
+                    throw new \InvalidArgumentException("Unsupported export format: {$format}");
+            }
+        } catch (\Exception $e) {
+            \Log::error("Export failed for {$type} report: " . $e->getMessage());
+            throw $e;
         }
-
-        // Merge the view data with the report data
-        $viewData = array_merge($viewData, $data);
-
-        // Handle export request first
-        if ($request->filled('export_format')) {
-            return $this->exportReport($viewData, $request->report_type, $request->export_format);
-        }
-
-        // Cache the view data
-        if ($cacheDuration > 0) {
-            Cache::put($cacheKey, $viewData, Carbon::now()->addMinutes($cacheDuration));
-        }
-
-        // Return the view with data
-        return view($view, $viewData);
     }
 
     private function getSalesReport($startDate, $endDate)
@@ -231,10 +274,10 @@ class ReportController extends Controller
             ->whereBetween('created_at', [$startDate, $endDate])
             ->select(
                 DB::raw('DATE(created_at) as date'),
+                'payment_method',
                 DB::raw('COUNT(*) as order_count'),
                 DB::raw('SUM(total_amount) as total_sales'),
-                DB::raw('SUM(total_amount * 0.10) as total_tax'),
-                DB::raw('payment_method')
+                DB::raw('SUM(total_amount * 0.10) as total_tax')
             )
             ->groupBy('date', 'payment_method')
             ->orderBy('date', 'asc')
@@ -248,7 +291,9 @@ class ReportController extends Controller
 
         return [
             'sales' => $sales,
-            'totals' => $totals
+            'totals' => $totals,
+            'start_date' => $startDate,
+            'end_date' => $endDate
         ];
     }
 
@@ -270,7 +315,9 @@ class ReportController extends Controller
         return [
             'products' => $products,
             'total_items_sold' => $products->sum('total_quantity'),
-            'total_revenue' => $products->sum('total_revenue')
+            'total_revenue' => $products->sum('total_revenue'),
+            'start_date' => $startDate,
+            'end_date' => $endDate
         ];
     }
 
@@ -387,33 +434,37 @@ class ReportController extends Controller
                 throw new \RuntimeException("Export template not found for {$type} report");
             }
 
-            $response = match ($format) {
-                'pdf' => PDF::loadView($viewPath, $data)
-                    ->setPaper('a4', 'landscape')
-                    ->download($filename . '.pdf'),
+            switch ($format) {
+                case 'pdf':
+                    $pdf = PDF::loadView($viewPath, $data)->setPaper('a4', 'landscape');
+                    return response()->make($pdf->output(), 200, [
+                        'Content-Type' => 'application/pdf',
+                        'Content-Disposition' => 'attachment; filename="' . $filename . '.pdf"',
+                    ]);
 
-                'excel' => $this->downloadExcelReport($data, $type, $filename . '.xlsx'),
+                case 'excel':
+                    $export = "App\\Exports\\" . str_replace(' ', '', ucwords(str_replace('-', ' ', $type))) . "Report";
+                    if (!class_exists($export)) {
+                        throw new \RuntimeException("Export class {$export} not found");
+                    }
+                    return Excel::download(new $export($data), $filename . '.xlsx', \Maatwebsite\Excel\Excel::XLSX);
 
-                'csv' => $this->downloadExcelReport($data, $type, $filename . '.csv'),
+                case 'csv':
+                    $export = "App\\Exports\\" . str_replace(' ', '', ucwords(str_replace('-', ' ', $type))) . "Report";
+                    if (!class_exists($export)) {
+                        throw new \RuntimeException("Export class {$export} not found");
+                    }
+                    return Excel::download(new $export($data), $filename . '.csv', \Maatwebsite\Excel\Excel::CSV);
 
-                default => throw new \InvalidArgumentException("Unsupported export format: {$format}")
-            };
-
-            // Set additional headers for proper file download
-            $response->headers->set('Content-Type', $this->getContentType($format));
-            $response->headers->set('Content-Disposition', 'attachment; filename="' . $filename . '.' . $format . '"');
-            $response->headers->set('Access-Control-Expose-Headers', 'Content-Disposition');
-            $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, post-check=0, pre-check=0');
-            $response->headers->set('Pragma', 'no-cache');
-            $response->headers->set('Expires', '0');
-
-            return $response;
-        } catch (\Exception $e) {
-            $message = 'Failed to generate export: ' . $e->getMessage();
-            if (request()->ajax() || request()->wantsJson()) {
-                return response()->json(['error' => $message], 500);
+                default:
+                    throw new \InvalidArgumentException("Unsupported export format: {$format}");
             }
-            return redirect()->back()->with('error', $message);
+        } catch (\Exception $e) {
+            \Log::error('Export failed: ' . $e->getMessage());
+            if (request()->ajax() || request()->wantsJson()) {
+                return response()->json(['error' => 'Failed to generate export: ' . $e->getMessage()], 500);
+            }
+            return redirect()->back()->with('error', 'Failed to generate export: ' . $e->getMessage());
         }
     }
 

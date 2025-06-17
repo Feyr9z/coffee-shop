@@ -8,15 +8,35 @@
                 <span class="text-sm text-gray-600 dark:text-gray-400">
                     {{ $start_date->format('d M Y') }} - {{ $end_date->format('d M Y') }}
                 </span>
+
+                @if($errors->any())
+                    <div class="text-red-500">
+                        <ul>
+                            @foreach($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <!-- Debug info -->
+                @if(config('app.debug'))
+                <div class="text-xs text-gray-500">
+                    <div>Route exists: {{ Route::has('admin.reports.generate') ? 'Yes' : 'No' }}</div>
+                    <div>CSRF token: {{ csrf_token() }}</div>
+                </div>
+                @endif
+
                 <div class="flex items-center space-x-2">
-                    <form action="{{ route('admin.reports.generate') }}" method="POST" class="inline-block">
+                    <form id="pdfForm" action="{{ route('admin.reports.generate') }}" method="POST" class="inline-block">
                         @csrf
-                        <input type="hidden" name="report_type" value="products">
-                        <input type="hidden" name="date_range" value="{{ request('date_range') }}">
-                        <input type="hidden" name="start_date" value="{{ request('start_date') }}">
-                        <input type="hidden" name="end_date" value="{{ request('end_date') }}">
-                        <input type="hidden" name="include_comparison" value="{{ request('include_comparison') }}">
-                        <input type="hidden" name="export_format" value="pdf">
+                        <input type="hidden" name="type" value="products">
+                        <input type="hidden" name="format" value="pdf">
+                        <input type="hidden" name="date_range" value="{{ request('date_range', 'today') }}">
+                        @if(request('date_range') === 'custom')
+                            <input type="hidden" name="start_date" value="{{ request('start_date') }}">
+                            <input type="hidden" name="end_date" value="{{ request('end_date') }}">
+                        @endif
                         <button type="submit" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500">
                             <svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -25,14 +45,15 @@
                         </button>
                     </form>
 
-                    <form action="{{ route('admin.reports.generate') }}" method="POST" class="inline-block">
+                    <form id="excelForm" action="{{ route('admin.reports.generate') }}" method="POST" class="inline-block">
                         @csrf
-                        <input type="hidden" name="report_type" value="products">
-                        <input type="hidden" name="date_range" value="{{ request('date_range') }}">
-                        <input type="hidden" name="start_date" value="{{ request('start_date') }}">
-                        <input type="hidden" name="end_date" value="{{ request('end_date') }}">
-                        <input type="hidden" name="include_comparison" value="{{ request('include_comparison') }}">
-                        <input type="hidden" name="export_format" value="excel">
+                        <input type="hidden" name="type" value="products">
+                        <input type="hidden" name="format" value="excel">
+                        <input type="hidden" name="date_range" value="{{ request('date_range', 'today') }}">
+                        @if(request('date_range') === 'custom')
+                            <input type="hidden" name="start_date" value="{{ request('start_date') }}">
+                            <input type="hidden" name="end_date" value="{{ request('end_date') }}">
+                        @endif
                         <button type="submit" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500">
                             <svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -41,21 +62,37 @@
                         </button>
                     </form>
 
-                    <form action="{{ route('admin.reports.generate') }}" method="POST" class="inline-block">
+                    <form id="csvForm" action="{{ route('admin.reports.generate') }}" method="POST" class="inline-block">
                         @csrf
-                        <input type="hidden" name="report_type" value="products">
-                        <input type="hidden" name="date_range" value="{{ request('date_range') }}">
-                        <input type="hidden" name="start_date" value="{{ request('start_date') }}">
-                        <input type="hidden" name="end_date" value="{{ request('end_date') }}">
-                        <input type="hidden" name="include_comparison" value="{{ request('include_comparison') }}">
-                        <input type="hidden" name="export_format" value="csv">
-                        <button type="submit" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        <input type="hidden" name="type" value="products">
+                        <input type="hidden" name="format" value="csv">
+                        <input type="hidden" name="date_range" value="{{ request('date_range', 'today') }}">
+                        @if(request('date_range') === 'custom')
+                            <input type="hidden" name="start_date" value="{{ request('start_date') }}">
+                            <input type="hidden" name="end_date" value="{{ request('end_date') }}">
+                        @endif
+                        <button type="submit" class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-gray-600 hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500">
                             <svg class="h-4 w-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
                             CSV
                         </button>
                     </form>
+
+                    <!-- For testing/debugging -->
+                    @if(config('app.debug'))
+                    <div class="text-xs text-gray-500 mt-2">
+                        <p>Current form values:</p>
+                        <ul>
+                            <li>Type: products</li>
+                            <li>Date range: {{ request('date_range', 'today') }}</li>
+                            @if(request('date_range') === 'custom')
+                                <li>Start date: {{ request('start_date') }}</li>
+                                <li>End date: {{ request('end_date') }}</li>
+                            @endif
+                        </ul>
+                    </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -166,60 +203,36 @@
                 form.addEventListener('submit', function(e) {
                     e.preventDefault();
 
-                    // Get the form data
-                    const formData = new FormData(this);
-
-                    // Show loading state on the button
                     const submitButton = this.querySelector('button[type="submit"]');
                     const originalButtonText = submitButton.innerHTML;
                     submitButton.disabled = true;
                     submitButton.innerHTML = 'Generating...';
 
-                    fetch(this.action, {
-                        method: 'POST',
-                        body: formData,
-                        headers: {
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                            'Accept': '*/*'
-                        },
-                        credentials: 'same-origin'
-                    })
-                    .then(response => {
-                        if (!response.ok) {
-                            return response.text().then(text => {
-                                throw new Error(text);
-                            });
-                        }
-                        const contentType = response.headers.get('content-type');
-                        const contentDisposition = response.headers.get('content-disposition');
-                        let filename = contentDisposition
-                            ? contentDisposition.split('filename=')[1].replace(/["']/g, '')
-                            : `report.${formData.get('export_format')}`;
+                    // Create a hidden form
+                    const hiddenForm = document.createElement('form');
+                    hiddenForm.method = 'GET';
+                    hiddenForm.action = this.action;
 
-                        return response.blob()
-                            .then(blob => new Blob([blob], { type: contentType }))
-                            .then(blob => ({ blob, filename }));
-                    })
-                    .then(({ blob, filename }) => {
-                        const url = window.URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.style.display = 'none';
-                        a.href = url;
-                        a.download = filename;
-                        document.body.appendChild(a);
-                        a.click();
-                        window.URL.revokeObjectURL(url);
-                        document.body.removeChild(a);
-                    })
-                    .catch(error => {
-                        console.error('Export failed:', error);
-                        alert('Failed to generate export: ' + error.message);
-                    })
-                    .finally(() => {
-                        // Reset button state
+                    // Copy all form data
+                    const formData = new FormData(this);
+                    for (let [key, value] of formData.entries()) {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = key;
+                        input.value = value;
+                        hiddenForm.appendChild(input);
+                    }
+
+                    // Submit the form
+                    document.body.appendChild(hiddenForm);
+                    hiddenForm.submit();
+                    document.body.removeChild(hiddenForm);
+
+                    // Reset button after a delay
+                    setTimeout(() => {
                         submitButton.disabled = false;
                         submitButton.innerHTML = originalButtonText;
-                    });
+                    }, 2000);
                 });
             });
         });
