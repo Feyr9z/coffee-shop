@@ -21,10 +21,40 @@ class PaymentService
 
     public function __construct()
     {
-        Config::$serverKey = config('midtrans.server_key');
-        Config::$isProduction = config('midtrans.is_production');
-        Config::$isSanitized = config('midtrans.is_sanitized');
-        Config::$is3ds = config('midtrans.is_3ds');
+        try {
+            // Debug all environment variables and config values (excluding sensitive data)
+            Log::debug('Midtrans Environment Variables:', [
+                'APP_ENV' => env('APP_ENV'),
+                'MIDTRANS_IS_PRODUCTION' => env('MIDTRANS_IS_PRODUCTION'),
+                'MIDTRANS_MERCHANT_ID' => env('MIDTRANS_MERCHANT_ID'),
+                'HAS_CLIENT_KEY' => !empty(env('MIDTRANS_CLIENT_KEY')),
+                'HAS_SERVER_KEY' => !empty(env('MIDTRANS_SERVER_KEY')),
+            ]);
+
+            // Log configuration for debugging
+            Log::info('Midtrans Configuration:', [
+                'is_production' => config('midtrans.is_production'),
+                'merchant_id' => config('midtrans.merchant_id'),
+                'client_key_prefix' => substr(config('midtrans.client_key'), 0, 10) . '...',
+                'server_key_prefix' => substr(config('midtrans.server_key'), 0, 10) . '...'
+            ]);
+
+            Config::$serverKey = config('midtrans.server_key');
+            Config::$isProduction = config('midtrans.is_production');
+            Config::$isSanitized = config('midtrans.is_sanitized');
+            Config::$is3ds = config('midtrans.is_3ds');
+
+            // Verify Midtrans configuration
+            if (empty(Config::$serverKey)) {
+                throw new \Exception('Midtrans server key is not configured');
+            }
+        } catch (\Exception $e) {
+            Log::error('Midtrans Configuration Error:', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            throw $e;
+        }
     }
 
     protected function getEnabledPayments($paymentMethod)
@@ -56,15 +86,56 @@ class PaymentService
                 'item_details' => $this->prepareItemDetails($order),
                 'enabled_payments' => $this->getEnabledPayments($paymentMethod),
                 'callbacks' => [
-                    'finish' => route('payment.finish'),
-                    'error' => route('payment.error'),
-                    'cancel' => route('payment.cancel'),
+                    'finish' => config('app.url') . '/payment/finish',
+                    'error' => config('app.url') . '/payment/error',
+                    'cancel' => config('app.url') . '/payment/cancel',
                 ],
                 'custom_field1' => $order->order_type,
                 'custom_field2' => $order->reservation_id ? "Reservation #{$order->reservation_id}" : null
             ];
 
-            $snapToken = Snap::getSnapToken($params);
+            // Test Midtrans connection
+            Log::info('Testing Midtrans connection...');
+            $ch = curl_init();
+            curl_setopt($ch, CURLOPT_URL, 'https://api.sandbox.midtrans.com/v2');
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+            curl_setopt($ch, CURLOPT_HEADER, 0);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+            curl_setopt($ch, CURLOPT_HTTPHEADER, [
+                'Accept: application/json',
+                'Content-Type: application/json',
+                'Authorization: Basic ' . base64_encode(Config::$serverKey . ':')
+            ]);
+            $response = curl_exec($ch);
+            $httpcode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $info = curl_getinfo($ch);
+            curl_close($ch);
+
+            Log::info('Midtrans connection test result:', [
+                'http_code' => $httpcode,
+                'response' => $response,
+                'info' => $info,
+                'can_connect' => ($httpcode !== 0 && $httpcode !== false)
+            ]);
+
+            // Log transaction params for debugging
+            Log::info('Creating Midtrans transaction with params:', array_merge(
+                $params,
+                ['server_key_prefix' => substr(Config::$serverKey, 0, 10) . '...']
+            ));
+
+            try {
+                $snapToken = Snap::getSnapToken($params);
+                Log::info('Successfully generated Snap token');
+            } catch (\Exception $e) {
+                Log::error('Failed to generate Snap token:', [
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString()
+                ]);
+                throw $e;
+            }
+            Log::info('Generated Snap token:', ['token' => $snapToken]);
 
             // Create payment record with proper escaping
             $payment = Payment::create([
@@ -130,10 +201,12 @@ class PaymentService
 
     public function handleCallback($notification)
     {
+        Log::info('Payment Callback received', ['notification' => $notification]);
         try {
             $payment = Payment::where('payment_reference', $notification->order_id)->first();
 
             if (!$payment) {
+                Log::error('Payment not found for order_id: ' . $notification->order_id);
                 throw new \Exception('Payment not found');
             }
 
@@ -172,5 +245,58 @@ class PaymentService
             'refund' => 'refunded',
             default => 'pending',
         };
+    }
+
+    public function createReservationTransaction(array $data)
+    {
+        try {
+            Log::info('Creating reservation transaction', ['data' => $data]);
+
+            $params = [
+                'transaction_details' => [
+                    'order_id' => $data['order_id'],
+                    'gross_amount' => (int) $data['amount']
+                ],
+                'customer_details' => [
+                    'first_name' => $data['customer']['first_name'],
+                    'email' => $data['customer']['email']
+                ],
+                'item_details' => $data['item_details'],
+                'enabled_payments' => $this->getEnabledPayments(null),
+                'callbacks' => [
+                    'finish' => route('reservations.payment.finish'),
+                    'error' => route('reservations.payment.error'),
+                    'cancel' => route('reservations.payment.cancel')
+                ],
+                'custom_field1' => $data['custom_field1'],
+                'custom_field2' => $data['custom_field2']
+            ];
+
+            // Get snap token from Midtrans
+            $snapToken = Snap::getSnapToken($params);
+            Log::info('Got snap token', ['token' => $snapToken]);
+
+            // Create payment record
+            $payment = Payment::create([
+                'reservation_id' => $data['custom_field2'],
+                'amount' => $data['amount'],
+                'total_amount' => $data['amount'],
+                'payment_method' => 'midtrans',
+                'status' => 'pending',
+                'payment_reference' => $data['order_id'],
+                'snap_token' => $snapToken,
+                'created_by' => auth()->id(),
+                'updated_by' => auth()->id()
+            ]);
+
+            return $snapToken;
+
+        } catch (\Exception $e) {
+            Log::error('Failed to create reservation transaction', [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            throw $e;
+        }
     }
 }

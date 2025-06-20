@@ -187,7 +187,7 @@
                                                 </div>
                                                 <p class="mt-2 text-center text-sm font-medium">Bank Transfer</p>
                                             </div>
-                                        </label>
+                                         </label>
                                     </div>
                                     @error('payment_method')
                                         <p class="mt-2 text-sm text-red-600">{{ $message }}</p>

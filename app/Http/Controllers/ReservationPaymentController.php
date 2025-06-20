@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Http\Controllers\Shop;
 
+use App\Http\Controllers\Controller;
 use App\Models\Reservation;
 use App\Services\PaymentService;
 use App\Services\ReservationDepositService;
@@ -19,6 +20,12 @@ class ReservationPaymentController extends Controller
     public function process(Reservation $reservation)
     {
         try {
+            \Log::info('Starting reservation payment process', [
+                'reservation_id' => $reservation->id,
+                'user_id' => $reservation->user_id,
+                'table_id' => $reservation->table_id
+            ]);
+
             // Calculate deposit amount
             $reservationDateTime = Carbon::parse($reservation->date->format('Y-m-d') . ' ' . $reservation->time->format('H:i:s'));
             $depositDetails = $this->depositService->calculateDeposit(
@@ -27,6 +34,11 @@ class ReservationPaymentController extends Controller
                 $reservationDateTime,
                 $reservation->guest_count
             );
+
+            \Log::info('Calculated deposit details', [
+                'deposit_details' => $depositDetails,
+                'reservation_date' => $reservationDateTime->format('Y-m-d H:i:s')
+            ]);
 
             // Start database transaction
             DB::beginTransaction();
@@ -58,8 +70,19 @@ class ReservationPaymentController extends Controller
                 'custom_field2' => $reservation->id
             ];
 
+            \Log::info('Creating Midtrans payment', ['payment_data' => $paymentData]);
+
             // Get snap token from Midtrans
-            $snapToken = $this->paymentService->createTransaction($paymentData);
+            try {
+                $snapToken = $this->paymentService->createReservationTransaction($paymentData);
+                \Log::info('Got snap token', ['snap_token' => $snapToken]);
+            } catch (\Exception $e) {
+                \Log::error('Failed to get Midtrans snap token', [
+                    'error' => $e->getMessage(),
+                    'trace' => $e->getTraceAsString()
+                ]);
+                throw $e;
+            }
 
             DB::commit();
 

@@ -54,9 +54,10 @@ class PaymentController extends Controller
 
     public function notification(Request $request)
     {
+        Log::info('Payment Notification received', ['request' => $request->all()]);
         $notification = json_decode($request->getContent());
 
-        Log::info('Payment Notification', ['data' => $notification]);
+        Log::info('Payment Notification Data', ['data' => $notification]);
 
         $result = $this->paymentService->handleCallback($notification);
 
@@ -69,6 +70,50 @@ class PaymentController extends Controller
         }
 
         return response()->json(['success' => $result]);
+    }
+
+    public function checkStatus(Order $order)
+    {
+        try {
+            // Check if the order belongs to the current user
+            if ($order->user_id !== auth()->id()) {
+                return response()->json(['error' => 'Unauthorized access to order'], 403);
+            }
+
+            $payment = Payment::where('order_id', $order->id)->first();
+
+            if (!$payment) {
+                return response()->json(['error' => 'Payment not found'], 404);
+            }
+
+            // Call Midtrans API to check payment status
+            $status = \Midtrans\Transaction::status($payment->payment_reference);
+
+            Log::info('Midtrans Status Check Result:', ['status' => $status]);
+
+            // Update payment status based on Midtrans response
+            $payment->update([
+                'status' => $this->mapMidtransStatus($status->transaction_status),
+                'transaction_id' => $status->transaction_id ?? null,
+                'payment_type' => $status->payment_type ?? null,
+                'metadata' => json_encode($status),
+            ]);
+
+            // Update order payment status
+            $payment->order->update([
+                'payment_status' => $this->mapMidtransStatus($status->transaction_status)
+            ]);
+
+            return response()->json(['success' => true, 'status' => $this->mapMidtransStatus($status->transaction_status)]);
+
+        } catch (\Exception $e) {
+            Log::error('Payment Status Check Error:', [
+                'message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+
+            return response()->json(['error' => 'Failed to check payment status'], 500);
+        }
     }
 
     public function finish(Request $request)

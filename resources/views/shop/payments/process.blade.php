@@ -56,41 +56,104 @@
     </div>
 
     @push('scripts')
+    <!-- Midtrans Snap.js -->
     <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('midtrans.client_key') }}"></script>
+
+    <!-- Payment initialization -->
     <script>
-        // Show loading state
+        // Show initial loading state
         document.getElementById('snap-container').innerHTML = '<div class="text-center"><p class="text-gray-600">Preparing payment gateway...</p></div>';
 
-        // Initialize Snap payment
-        window.snap.pay('{{ $snapToken }}', {
-            onSuccess: function(result) {
-                // Show success message before redirect
-                document.getElementById('snap-container').innerHTML = '<div class="text-center text-green-600">Payment successful! Redirecting...</div>';
-                setTimeout(() => {
-                    window.location.href = '{{ route('payment.finish') }}' + '?order_id=' + result.order_id;
-                }, 1000);
-            },
-            onPending: function(result) {
-                // Show pending message before redirect
-                document.getElementById('snap-container').innerHTML = '<div class="text-center text-yellow-600">Payment is pending. Redirecting to confirmation page...</div>';
-                setTimeout(() => {
-                    window.location.href = '{{ route('payment.finish') }}' + '?order_id=' + result.order_id;
-                }, 1000);
-            },
-            onError: function(result) {
-                // Show error message before redirect
-                document.getElementById('snap-container').innerHTML = '<div class="text-center text-red-600">Payment failed. Redirecting...</div>';
-                setTimeout(() => {
-                    window.location.href = '{{ route('payment.error') }}';
-                }, 1000);
-            },
-            onClose: function() {
-                // Only redirect if payment is not yet completed
-                if (!document.getElementById('snap-container').innerHTML.includes('successful')) {
-                    window.location.href = '{{ route('payment.cancel') }}';
+        // Debug output
+        function debugLog(message, data = null) {
+            console.log(message, data);
+            const debugOutput = document.getElementById('debug-output');
+            if (debugOutput) {
+                debugOutput.classList.remove('hidden');
+                debugOutput.innerHTML += `<div class="mb-1">${message}</div>`;
+                if (data) {
+                    debugOutput.innerHTML += `<div class="pl-4 mb-2 text-gray-600">${JSON.stringify(data)}</div>`;
                 }
             }
+        }
+
+        // Debug info
+        const config = {
+            clientKey: '{{ config('midtrans.client_key') }}',
+            snapToken: '{{ $snapToken }}',
+            merchantId: '{{ config('midtrans.merchant_id') }}',
+            isProduction: {{ config('midtrans.is_production') ? 'true' : 'false' }}
+        };
+        debugLog('Midtrans Configuration:', config);
+
+        // Initialize payment when the page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            debugLog('Document loaded, waiting for Snap to initialize...');
+
+            let attempts = 0;
+            const maxAttempts = 20;
+
+            const checkInterval = setInterval(function() {
+                attempts++;
+                debugLog(`Checking if Snap is ready (attempt ${attempts}/${maxAttempts})`);
+
+                if (typeof window.snap !== 'undefined') {
+                    clearInterval(checkInterval);
+                    debugLog('Snap is ready');
+
+                    if (!config.snapToken) {
+                        debugLog('Error: No snap token provided');
+                        document.getElementById('snap-container').innerHTML = '<div class="text-center text-red-600">Invalid payment token. Please try again.</div>';
+                        return;
+                    }
+
+                    debugLog('Initializing payment with token:', config.snapToken);
+                    try {
+                        window.snap.pay(config.snapToken, {
+                            onSuccess: function(result) {
+                                console.log('Payment success:', result);
+                                document.getElementById('snap-container').innerHTML = '<div class="text-center text-green-600">Payment successful! Redirecting...</div>';
+                                setTimeout(() => {
+                                    window.location.href = '{{ route('payment.finish') }}' + '?order_id=' + result.order_id + '&transaction_status=' + result.transaction_status;
+                                }, 1000);
+                            },
+                            onPending: function(result) {
+                                console.log('Payment pending:', result);
+                                document.getElementById('snap-container').innerHTML = '<div class="text-center text-yellow-600">Payment is pending. Redirecting to confirmation page...</div>';
+                                setTimeout(() => {
+                                    window.location.href = '{{ route('payment.finish') }}' + '?order_id=' + result.order_id + '&transaction_status=' + result.transaction_status;
+                                }, 1000);
+                            },
+                            onError: function(result) {
+                                console.error('Payment error:', result);
+                                document.getElementById('snap-container').innerHTML = '<div class="text-center text-red-600">Payment failed. Please try again.</div>';
+                                setTimeout(() => {
+                                    window.location.href = '{{ route('payment.error') }}';
+                                }, 1000);
+                            },
+                            onClose: function() {
+                                console.log('Snap popup closed');
+                                if (!document.getElementById('snap-container').innerHTML.includes('successful')) {
+                                    window.location.href = '{{ route('payment.cancel') }}';
+                                }
+                            }
+                        });
+                    } catch (error) {
+                        console.error('Error initializing payment:', error);
+                        document.getElementById('snap-container').innerHTML = '<div class="text-center text-red-600">Error initializing payment. Please try again.</div>';
+                    }
+                } else if (attempts >= maxAttempts) {
+                    clearInterval(checkInterval);
+                    debugLog('Error: Timed out waiting for Snap to initialize');
+                    document.getElementById('snap-container').innerHTML =
+                        '<div class="text-center"><div class="text-red-600 mb-4">Payment gateway failed to initialize</div>' +
+                        '<button onclick="window.location.reload()" class="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300">Try Again</button></div>';
+                }
+            }, 500);
         });
     </script>
+
+    <!-- Debug output element -->
+    <div id="debug-output" class="hidden mt-4 p-4 bg-gray-100 rounded text-sm font-mono overflow-auto max-h-48"></div>
     @endpush
 </x-guest-layout>

@@ -5,8 +5,6 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Shop;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PageController;
-use App\Http\Controllers\ReservationController;
-use App\Http\Controllers\ReservationPaymentController;
 use App\Http\Controllers\NewsletterController;
 use App\Http\Controllers\ReviewController;
 use Illuminate\Support\Facades\Route;
@@ -95,6 +93,35 @@ Route::middleware(['auth', 'customer'])->group(function () {
         Route::post('/orders/{order}/cancel', 'cancel')->name('orders.cancel');
     });
 
+    // Reservations
+    Route::controller(Shop\ReservationController::class)->group(function () {
+        Route::get('/reservations', 'index')->name('reservations.index');
+        Route::get('/reservations/create', 'create')->name('reservations.create');
+        Route::post('/reservations', 'store')->name('reservations.store');
+        Route::get('/reservations/{reservation}', 'show')->name('reservations.show');
+    });
+
+    // Payment Processing
+    Route::get('/payment/{order}/process', [Shop\PaymentController::class, 'process'])->name('payment.process');
+    Route::post('/payment/notification', [Shop\PaymentController::class, 'notification'])->name('payment.notification');
+
+    // Reservation Payment Processing
+    Route::controller(Shop\ReservationPaymentController::class)->group(function () {
+        Route::get('/reservation/{reservation}/payment', 'process')->name('reservation.payment.process')
+            ->middleware(['web', 'auth'])
+            ->missing(function () {
+                \Log::error('Reservation not found when accessing payment page');
+                return redirect()->route('reservations.index')->with('error', 'Reservation not found.');
+            });
+        Route::post('/reservation/payment/notification', 'notification')->name('reservation.payment.notification');
+        Route::get('/reservation/payment/finish', 'finish')->name('reservation.payment.finish');
+    });
+
+    // Reservation Payment Processing
+    Route::get('/reservation/{reservation}/payment', [ReservationPaymentController::class, 'process'])->name('reservation.payment.process');
+    Route::post('/reservation/payment/notification', [ReservationPaymentController::class, 'notification'])->name('reservation.payment.notification');
+    Route::get('/reservation/payment/finish', [ReservationPaymentController::class, 'finish'])->name('reservation.payment.finish');
+
      // Reservations
     Route::controller(Shop\ReservationController::class)->group(function () {
         Route::get('/reservations', 'index')->name('reservations.index');
@@ -129,6 +156,7 @@ Route::middleware(['auth', 'customer'])->group(function () {
         Route::get('/finish', [Shop\PaymentController::class, 'finish'])->name('finish');
         Route::get('/error', [Shop\PaymentController::class, 'error'])->name('error');
         Route::get('/cancel', [Shop\PaymentController::class, 'cancel'])->name('cancel');
+        Route::get('/status/{order}', [Shop\PaymentController::class, 'checkStatus'])->name('status');
     });
 });
 

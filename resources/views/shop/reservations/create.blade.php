@@ -34,8 +34,20 @@
                         </div>
                     @endif
 
+                    {{-- Debug information --}}
+                    <div class="bg-gray-50 p-4 mb-4 rounded-lg">
+                        <p class="text-sm text-gray-600">Debug:</p>
+                        <ul class="list-disc pl-4 text-sm text-gray-600">
+                            <li>Form action: {{ route('reservations.store') }}</li>
+                            <li>Auth check: {{ auth()->check() ? 'Authenticated' : 'Not authenticated' }}</li>
+                            <li>User: {{ auth()->user()->name ?? 'None' }}</li>
+                        </ul>
+                    </div>
+
                     <form action="{{ route('reservations.store') }}" method="POST" class="space-y-6">
                         @csrf
+                        {{-- Add AJAX debugging --}}
+                        <div id="form-debug" class="hidden"></div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <!-- Customer Details -->

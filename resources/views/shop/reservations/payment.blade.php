@@ -82,12 +82,13 @@
                     </div>
 
                     <!-- Payment Button -->
-                    <div class="text-center">
-                        <button
-                            id="pay-button"
-                            class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                        >
-                            Pay Deposit Now
+                    <div class="flex justify-end">
+                        <button type="button" id="pay-button"
+                            class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-md transition duration-150 ease-in-out flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                            </svg>
+                            Pay Deposit
                         </button>
                     </div>
                 </div>
@@ -96,42 +97,106 @@
     </div>
 
     @push('scripts')
-    <script src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('midtrans.client_key') }}"></script>
-    <script>
-        const payButton = document.querySelector('#pay-button');
-        const snapToken = '{{ $snapToken }}';
+    <!-- Include Midtrans SDK -->
+    <script type="text/javascript" src="https://app.sandbox.midtrans.com/snap/snap.js" data-client-key="{{ config('midtrans.client_key') }}"></script>
 
-        payButton.addEventListener('click', function () {
+    <script type="text/javascript">
+        // Debug information
+        console.log('Payment initialization started');
+        console.log('Client Key:', '{{ config('midtrans.client_key') }}');
+        console.log('Snap Token:', '{{ $snapToken }}');
+
+        const payButton = document.getElementById('pay-button');
+        let isProcessing = false;
+
+        function showLoading() {
             payButton.disabled = true;
             payButton.innerHTML = `
-                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <svg class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                     <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                 </svg>
-                Processing...
+                Processing Payment...
             `;
+        }
 
-            window.snap.pay(snapToken, {
-                onSuccess: function(result) {
-                    window.location.href = '{{ route('reservations.payment.finish') }}?' + new URLSearchParams(result).toString();
-                },
-                onPending: function(result) {
-                    window.location.href = '{{ route('reservations.payment.finish') }}?' + new URLSearchParams(result).toString();
-                },
-                onError: function(result) {
-                    window.location.href = '{{ route('reservations.payment.error') }}?' + new URLSearchParams(result).toString();
-                },
-                onClose: function() {
-                    // Only redirect to cancel if payment wasn't successful
-                    if (!window.paymentCompleted) {
-                        window.location.href = '{{ route('reservations.payment.cancel') }}';
-                        return;
+        function hideLoading() {
+            payButton.disabled = false;
+            payButton.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M4 4a2 2 0 00-2 2v4a2 2 0 002 2V6h10a2 2 0 00-2-2H4zm2 6a2 2 0 012-2h8a2 2 0 012 2v4a2 2 0 01-2 2H8a2 2 0 01-2-2v-4zm6 4a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                </svg>
+                Pay Deposit
+            `;
+        }
+
+        // Initialize payment when button is clicked
+        payButton.onclick = function() {
+            if (isProcessing) return;
+            isProcessing = true;
+            showLoading();
+
+            console.log('Payment button clicked, initializing Snap...');
+
+            // Check if snap is loaded
+            if (typeof window.snap === 'undefined') {
+                console.error('Snap is not loaded!');
+                alert('Payment system is not ready. Please refresh the page and try again.');
+                hideLoading();
+                isProcessing = false;
+                return;
+            }
+
+            try {
+                window.snap.pay('{{ $snapToken }}', {
+                    onSuccess: function(result) {
+                        console.log('Payment success:', result);
+                        window.location.href = '{{ route('reservation.payment.finish') }}?order_id=' + result.order_id + '&transaction_status=' + result.transaction_status;
+                    },
+                    onPending: function(result) {
+                        console.log('Payment pending:', result);
+                        window.location.href = '{{ route('reservation.payment.finish') }}?order_id=' + result.order_id + '&transaction_status=' + result.transaction_status;
+                    },
+                    onError: function(result) {
+                        console.error('Payment error:', result);
+                        window.location.href = '{{ route('reservation.payment.finish') }}?order_id=' + result.order_id + '&transaction_status=error';
+                    },
+                    onClose: function() {
+                        console.log('Payment widget closed');
+                        hideLoading();
+                        isProcessing = false;
                     }
-                    payButton.disabled = false;
-                    payButton.innerHTML = 'Pay Deposit Now';
-                }
-            });
-        });
+                });
+            } catch (error) {
+                console.error('Error initializing payment:', error);
+                alert('Failed to initialize payment. Please try again.');
+                hideLoading();
+                isProcessing = false;
+            }
+        };
+
+        // Check if Snap is loaded
+        let snapCheckAttempts = 0;
+        const maxSnapCheckAttempts = 20;
+
+        function checkSnapLoaded() {
+            if (typeof window.snap !== 'undefined') {
+                console.log('Snap is loaded and ready');
+                return;
+            }
+
+            snapCheckAttempts++;
+            if (snapCheckAttempts >= maxSnapCheckAttempts) {
+                console.error('Failed to load Snap after multiple attempts');
+                alert('Payment system failed to load. Please refresh the page.');
+                return;
+            }
+
+            setTimeout(checkSnapLoaded, 500);
+        }
+
+        // Start checking if Snap is loaded
+        checkSnapLoaded();
     </script>
     @endpush
 </x-guest-layout>
