@@ -66,7 +66,6 @@ class ReservationController extends Controller
                 ->withErrors(['error' => 'Maximum of 3 active reservations allowed per user']);
         }
 
-        Log::info('ReservationController::store - Validating request', ['request' => $request->all()]);
         $validated = $request->validate([
             'table_id' => 'required|exists:tables,id',
             'date' => [
@@ -116,23 +115,19 @@ class ReservationController extends Controller
                 'max:'.$table->capacity
             ],
             'notes' => 'nullable|string|max:500'
-        ]);
-
-        Log::info('ReservationController::store - Request validated', ['validated' => $validated]);
-
-        // Create the reservation with customer details from authenticated user
-        try {
-            Log::info('Starting reservation creation process', [
-                'route' => \Request::route()->getName(),
-                'method' => \Request::method(),
-                'data' => [
-                    'user_id' => $user->id,
-                    'table_id' => $validated['table_id'],
-                    'date' => $validated['date'],
-                    'time' => $validated['time'],
-                    'guests' => $validated['guests']
-                ]
-            ]);
+        ]);            // Create the reservation with customer details from authenticated user
+            try {
+                \Log::info('Starting reservation creation process', [
+                    'route' => \Request::route()->getName(),
+                    'method' => \Request::method(),
+                    'data' => [
+                        'user_id' => $user->id,
+                        'table_id' => $validated['table_id'],
+                        'date' => $validated['date'],
+                        'time' => $validated['time'],
+                        'guests' => $validated['guests']
+                    ]
+                ]);
 
             $reservation = Reservation::create([
                 'user_id' => $user->id,
@@ -148,19 +143,19 @@ class ReservationController extends Controller
                 'created_by' => $user->id
             ]);
 
-            Log::info('Reservation created successfully', [
+            \Log::info('Reservation created successfully', [
                 'reservation_id' => $reservation->id,
                 'redirecting_to' => 'reservation.payment.process'
             ]);
 
-            \Log::info('Redirecting to reservations index', [
+            \Log::info('Redirecting to payment', [
                 'reservation_id' => $reservation->id,
-                'route' => route('reservations.index')
+                'payment_route' => route('reservation.payment.process', $reservation)
             ]);
 
-            // Redirect to reservations index
-            return redirect()->route('reservations.index')
-                ->with('success', 'Reservation created successfully.');
+            // Redirect to payment page
+            return redirect()->route('reservation.payment.process', $reservation)
+                ->with('success', 'Reservation created successfully. Please complete the deposit payment.');
         } catch (\Exception $e) {
             \Log::error('Failed to create reservation', [
                 'error' => $e->getMessage(),
