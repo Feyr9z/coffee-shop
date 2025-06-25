@@ -64,6 +64,9 @@ class PaymentController extends Controller
         if ($result) {
             $payment = Payment::where('payment_reference', $notification->order_id)->first();
             if ($payment && $payment->status === 'completed') {
+                // CHANGE 1: Update order status to processing when payment is completed
+                $payment->order->update(['status' => 'processing']);
+
                 // Clear cart on successful payment notification
                 $this->clearCart();
             }
@@ -91,20 +94,24 @@ class PaymentController extends Controller
 
             Log::info('Midtrans Status Check Result:', ['status' => $status]);
 
+            $mappedStatus = $this->mapMidtransStatus($status->transaction_status);
+
             // Update payment status based on Midtrans response
             $payment->update([
-                'status' => $this->mapMidtransStatus($status->transaction_status),
+                'status' => $mappedStatus,
                 'transaction_id' => $status->transaction_id ?? null,
                 'payment_type' => $status->payment_type ?? null,
                 'metadata' => json_encode($status),
             ]);
 
-            // Update order payment status
-            $payment->order->update([
-                'payment_status' => $this->mapMidtransStatus($status->transaction_status)
-            ]);
+            // CHANGE 2: Update order payment status AND order status
+            $orderUpdate = ['payment_status' => $mappedStatus];
+            if ($mappedStatus === 'completed') {
+                $orderUpdate['status'] = 'processing';
+            }
+            $payment->order->update($orderUpdate);
 
-            return response()->json(['success' => true, 'status' => $this->mapMidtransStatus($status->transaction_status)]);
+            return response()->json(['success' => true, 'status' => $mappedStatus]);
 
         } catch (\Exception $e) {
             Log::error('Payment Status Check Error:', [
@@ -147,8 +154,12 @@ class PaymentController extends Controller
                 'payment_type' => $request->payment_type ?? null,
             ]);
 
-            // Update order payment status
-            $payment->order->update(['payment_status' => $status]);
+            // CHANGE 3: Update order payment status AND order status
+            $orderUpdate = ['payment_status' => $status];
+            if ($status === 'completed') {
+                $orderUpdate['status'] = 'completed';
+            }
+            $payment->order->update($orderUpdate);
 
             // Clear cart for successful payments
             if ($status === 'completed') {
@@ -175,5 +186,16 @@ class PaymentController extends Controller
     {
         return redirect()->route('orders.index')
             ->with('info', 'Payment was cancelled. Your cart items are still saved.');
+    }
+
+    // You need to add this method if it doesn't exist
+    private function mapMidtransStatus($status)
+    {
+        return match ($status) {
+            'capture', 'settlement' => 'completed',
+            'pending' => 'pending',
+            'deny', 'cancel', 'expire' => 'failed',
+            default => 'pending',
+        };
     }
 }

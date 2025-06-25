@@ -9,7 +9,7 @@ class Rating extends Model
 {
     protected $fillable = [
         'user_id',
-        'product_id',
+        'menu_item_id',
         'rating',
         'review'
     ];

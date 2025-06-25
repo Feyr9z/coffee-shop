@@ -12,26 +12,26 @@ class CategorySeeder extends Seeder
      */
     public function run(): void
     {
-        // Create main categories
+        // Create main categories for coffee shop
         $mainCategories = [
             [
-                'name' => 'Food',
-                'description' => 'Delicious main courses and appetizers',
+                'name' => 'Coffee',
+                'description' => 'Premium coffee and espresso-based drinks',
                 'status' => 'active'
             ],
             [
-                'name' => 'Beverages',
-                'description' => 'Refreshing drinks and beverages',
+                'name' => 'Non-Coffee',
+                'description' => 'Tea, juice, and other refreshing beverages',
                 'status' => 'active'
             ],
             [
-                'name' => 'Desserts',
-                'description' => 'Sweet treats and desserts',
+                'name' => 'Pastries',
+                'description' => 'Fresh baked goods and sweet treats',
                 'status' => 'active'
             ],
             [
-                'name' => 'Snacks',
-                'description' => 'Light bites and appetizers',
+                'name' => 'Light Meals',
+                'description' => 'Sandwiches, salads, and light snacks',
                 'status' => 'active'
             ]
         ];
@@ -46,11 +46,5 @@ class CategorySeeder extends Seeder
                 ]
             );
         }
-
-        // Create additional random categories using factory
-        Category::factory()
-            ->count(3)
-            ->active() // Make sure they're active
-            ->create();
     }
 }

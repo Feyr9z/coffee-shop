@@ -86,8 +86,8 @@
                                     </div>
                                     <h3 class="text-lg font-semibold text-gray-900">Visit Us</h3>
                                     <div class="mt-3 text-gray-600">
-                                        <p>123 Coffee Street</p>
-                                        <p>Jakarta, Indonesia 12345</p>
+                                        <p>Jl. Suatu jalan di Pontianak</p>
+                                        <p>Pontianak, Indonesia 12345</p>
                                     </div>
                                 </div>
 

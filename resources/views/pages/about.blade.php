@@ -3,19 +3,16 @@
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 bg-white border-b border-gray-200">
-                    <h2 class="text-2xl font-bold mb-4">Our Story</h2>
+                    <h2 class="text-2xl font-bold mb-4"></h2>
 
                     <!-- Story Section -->
                     <div class="mb-12">
                         <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
                             <div>
-                                <h2 class="text-3xl font-bold text-gray-900">Our Journey</h2>
+                                <h2 class="text-3xl font-bold text-gray-900">About Us</h2>
                                 <p class="mt-4 text-lg text-gray-600 leading-relaxed">
-                                    Founded in 2023, Coffee House began with a simple mission: to serve exceptional coffee in a
-                                    warm,
-                                    welcoming environment. Our journey started with a passionate team of coffee enthusiasts who
-                                    believed
-                                    in creating more than just a cafe - we wanted to build a community.
+                                    Kafe Tuan Haji adalah kafe yang memanfaatkan teknologi kekinian, seperti teknologi pemesanan online dan pemesanan meja bisa secara online.
+                                    Tidak lupa kopi kami selalu dengan do'a yang terbaik.
                                 </p>
                                 <div class="mt-8 grid grid-cols-3 gap-8">
                                     <div>
@@ -33,7 +30,7 @@
                                 </div>
                             </div>
                             <div class="relative h-96">
-                                <img src="{{ asset('images/about/story.jpg') }}"
+                                <img src="{{ asset('images/about/aboutUs.jpg') }}"
                                      alt="Our Story"
                                      class="absolute inset-0 w-full h-full object-cover rounded-lg shadow-xl">
                             </div>

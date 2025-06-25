@@ -53,7 +53,6 @@
                                     <option value="">Select a report type</option>
                                     <option value="sales">Sales Report</option>
                                     <option value="products">Products Report</option>
-                                    <option value="payments">Payments Report</option>
                                 </select>
                                 @error('type')
                                     <p class="mt-1 text-sm text-red-600">{{ $message }}</p>

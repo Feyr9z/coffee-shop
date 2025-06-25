@@ -11,7 +11,7 @@ return new class extends Migration
         Schema::create('ratings', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
-            $table->foreignId('product_id')->nullable()->constrained()->onDelete('cascade');
+            $table->foreignId('menu_item_id')->nullable()->constrained('menu_items')->onDelete('cascade');
             $table->integer('rating');
             $table->text('review')->nullable();
             $table->timestamps();

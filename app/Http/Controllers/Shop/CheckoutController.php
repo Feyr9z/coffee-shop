@@ -100,7 +100,6 @@ class CheckoutController extends Controller
                     $rules['address'] = 'required|string|max:1000';
                     break;
                 case 'takeaway':
-                    // Tidak perlu validasi tambahan
                     break;
             }
 

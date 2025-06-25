@@ -8,6 +8,8 @@ use App\Models\Reservation;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\DB;
 
 class ReservationController extends Controller
 {
@@ -51,83 +53,102 @@ class ReservationController extends Controller
 
     public function store(Request $request)
     {
-        // Get table first for capacity validation
-        $table = Table::findOrFail($request->table_id);
-        $user = auth()->user();
+        Log::info('Reservation store method called', $request->all());
 
-        // Check maximum active reservations per user
-        $activeReservationsCount = Reservation::where('user_id', $user->id)
-            ->whereIn('status', ['pending', 'confirmed'])
-            ->count();
+        try {
+            // Get table first for capacity validation
+            $table = Table::findOrFail($request->table_id);
+            $user = auth()->user();
 
-        if ($activeReservationsCount >= 3) {
-            return back()
-                ->withInput()
-                ->withErrors(['error' => 'Maximum of 3 active reservations allowed per user']);
-        }
+            // Check maximum active reservations per user - NOW RETURNS JSON
+            $activeReservationsCount = Reservation::where('user_id', $user->id)
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->count();
 
-        $validated = $request->validate([
-            'table_id' => 'required|exists:tables,id',
-            'date' => [
-                'required',
-                'date',
-                'after_or_equal:today',
-                function($attribute, $value, $fail) {
-                    // Check if date is within the next 30 days
-                    $maxDate = now()->addDays(30);
-                    if (Carbon::parse($value)->gt($maxDate)) {
-                        $fail('Reservations can only be made up to 30 days in advance.');
+            if ($activeReservationsCount >= 3) {
+                return response()->json([
+                    'success' => false,
+                    'errors' => ['error' => 'Maximum of 3 active reservations allowed per user'],
+                    'message' => 'Reservation limit reached'
+                ], 422);
+            }
+
+            $validated = $request->validate([
+                'table_id' => 'required|exists:tables,id',
+                'date' => [
+                    'required',
+                    'date',
+                    'after_or_equal:today',
+                    function($attribute, $value, $fail) {
+                        $maxDate = now()->addDays(30);
+                        if (Carbon::parse($value)->gt($maxDate)) {
+                            $fail('Reservations can only be made up to 30 days in advance.');
+                        }
                     }
-                }
-            ],
-            'time' => [
-                'required',
-                'date_format:H:i',
-                function($attribute, $value, $fail) use ($request) {
-                    try {
-                        $reservationDate = Carbon::parse($request->date);
-                        $reservationDateTime = Carbon::parse($request->date . ' ' . $value);
-                        $now = Carbon::now();
+                ],
+                'time' => [
+                    'required',
+                    'regex:/^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/',
+                    function($attribute, $value, $fail) use ($request) {
+                        try {
+                            $reservationDate = Carbon::parse($request->date);
+                            $reservationDateTime = Carbon::parse($request->date . ' ' . $value);
+                            $now = Carbon::now();
 
-                        // For same day reservations
-                        if ($reservationDate->isToday()) {
-                            $minDateTime = Carbon::now()->addHours(4);
-                            if ($reservationDateTime->lt($minDateTime)) {
-                                $fail('For same-day reservations, booking must be made at least 4 hours in advance.');
+                            // For same day reservations
+                            if ($reservationDate->isToday()) {
+                                $minDateTime = Carbon::now()->addHours(4);
+                                if ($reservationDateTime->lt($minDateTime)) {
+                                    $fail('For same-day reservations, booking must be made at least 4 hours in advance.');
+                                }
                             }
-                        }
 
-                        // Check business hours (10 AM - 10 PM)
-                        $hour = (int)explode(':', $value)[0];
-                        if ($hour < 10 || $hour >= 22) {
-                            $fail('Reservations are only available between 10 AM and 10 PM.');
-                        }
+                            // Check business hours
+                            if ($reservationDateTime->hour < 10 || $reservationDateTime->hour >= 22) {
+                                $fail('Please select a time between 10 AM and 10 PM');
+                            }
 
-                    } catch (\Exception $e) {
-                        $fail('Invalid time format.');
+                            // Validate 30-minute intervals
+                            if ($reservationDateTime->minute % 30 !== 0) {
+                                $fail('Reservation time must be in 30-minute intervals.');
+                            }
+                        } catch (\Exception $e) {
+                            $fail('Invalid reservation time.');
+                        }
                     }
-                }
-            ],
-            'guests' => [
-                'required',
-                'integer',
-                'min:1',
-                'max:'.$table->capacity
-            ],
-            'notes' => 'nullable|string|max:500'
-        ]);            // Create the reservation with customer details from authenticated user
-            try {
-                \Log::info('Starting reservation creation process', [
-                    'route' => \Request::route()->getName(),
-                    'method' => \Request::method(),
-                    'data' => [
-                        'user_id' => $user->id,
-                        'table_id' => $validated['table_id'],
-                        'date' => $validated['date'],
-                        'time' => $validated['time'],
-                        'guests' => $validated['guests']
-                    ]
-                ]);
+                ],
+                'guests' => [
+                    'required',
+                    'integer',
+                    'min:1',
+                    'max:'.$table->capacity
+                ],
+                'notes' => 'nullable|string|max:500'
+            ], [
+                'guests.max' => 'The number of guests cannot exceed the table capacity of '.$table->capacity.' persons.'
+            ]);
+
+            Log::info('Validation passed', $validated);
+
+            // Format time correctly
+            $timeFormatted = Carbon::createFromFormat('H:i', $validated['time'])->format('H:i:s');
+
+            // Check table availability - NOW RETURNS JSON
+            $isAvailable = !Reservation::where('table_id', $table->id)
+                ->where('date', $validated['date'])
+                ->where('time', $timeFormatted)
+                ->whereIn('status', ['pending', 'confirmed'])
+                ->exists();
+
+            if (!$isAvailable) {
+                return response()->json([
+                    'success' => false,
+                    'errors' => ['table_id' => 'This table is no longer available for the selected time.'],
+                    'message' => 'Table unavailable'
+                ], 422);
+            }
+
+            DB::beginTransaction();
 
             $reservation = Reservation::create([
                 'user_id' => $user->id,
@@ -135,37 +156,39 @@ class ReservationController extends Controller
                 'customer_name' => $user->name,
                 'customer_email' => $user->email,
                 'date' => $validated['date'],
-                'time' => $validated['time'],
+                'time' => $timeFormatted,
                 'guest_count' => $validated['guests'],
                 'notes' => $validated['notes'],
                 'status' => 'pending',
-                'deposit_status' => 'pending',
-                'created_by' => $user->id
+                'created_by' => $user->id,
+                'updated_by' => $user->id
             ]);
 
-            \Log::info('Reservation created successfully', [
-                'reservation_id' => $reservation->id,
-                'redirecting_to' => 'reservation.payment.process'
+            Log::info('Reservation created', ['reservation_id' => $reservation->id]);
+
+            $table->update(['status' => 'reserved']);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'redirect' => route('reservations.show', $reservation),
+                'message' => 'Reservation created successfully!'
             ]);
 
-            \Log::info('Redirecting to payment', [
-                'reservation_id' => $reservation->id,
-                'payment_route' => route('reservation.payment.process', $reservation)
-            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'success' => false,
+                'errors' => $e->errors(),
+                'message' => 'Validation failed'
+            ], 422);
 
-            // Redirect to payment page
-            return redirect()->route('reservation.payment.process', $reservation)
-                ->with('success', 'Reservation created successfully. Please complete the deposit payment.');
         } catch (\Exception $e) {
-            \Log::error('Failed to create reservation', [
-                'error' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-                'data' => $request->all()
-            ]);
-
-            return back()
-                ->withInput()
-                ->withErrors(['error' => 'Failed to create reservation. Please try again.']);
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to create reservation: ' . $e->getMessage()
+            ], 500);
         }
     }
 

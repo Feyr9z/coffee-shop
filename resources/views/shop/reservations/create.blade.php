@@ -1,9 +1,14 @@
 <x-guest-layout>
+    @section('head')
+        <!-- Required for AJAX requests -->
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+    @endsection
+
     <div class="py-12 bg-gray-50">
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white/80 backdrop-blur-md overflow-hidden shadow-xl rounded-2xl border border-gray-100">
                 <div class="p-8">
-                    <!-- Header -->
+                    <!-- Header Section -->
                     <div class="flex justify-between items-center mb-8">
                         <div>
                             <h2 class="text-3xl font-bold text-gray-900 mb-2 animate-fade-in-up">Book a Table</h2>
@@ -17,6 +22,9 @@
                             Back to Reservations
                         </a>
                     </div>
+
+                    <!-- Global Error Container - Will show form errors here -->
+                    <div id="form-errors" class="mb-4 hidden"></div>
 
                     @if($tables->isEmpty())
                         <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6 rounded-lg">
@@ -34,20 +42,9 @@
                         </div>
                     @endif
 
-                    {{-- Debug information --}}
-                    <div class="bg-gray-50 p-4 mb-4 rounded-lg">
-                        <p class="text-sm text-gray-600">Debug:</p>
-                        <ul class="list-disc pl-4 text-sm text-gray-600">
-                            <li>Form action: {{ route('reservations.store') }}</li>
-                            <li>Auth check: {{ auth()->check() ? 'Authenticated' : 'Not authenticated' }}</li>
-                            <li>User: {{ auth()->user()->name ?? 'None' }}</li>
-                        </ul>
-                    </div>
-
-                    <form action="{{ route('reservations.store') }}" method="POST" class="space-y-6">
+                    <!-- Reservation Form -->
+                    <form action="{{ route('reservations.store') }}" method="POST" class="space-y-6" id="reservation-form">
                         @csrf
-                        {{-- Add AJAX debugging --}}
-                        <div id="form-debug" class="hidden"></div>
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <!-- Customer Details -->
@@ -96,7 +93,7 @@
                                 </h3>
 
                                 <div class="space-y-4">
-                                      <div class="space-y-4">
+                                    <div class="space-y-4">
                                         <div>
                                             <label for="date" class="block font-medium text-gray-600 dark:text-gray-400 mb-1">Date</label>
                                             <input type="date" name="date" id="date"
@@ -172,44 +169,14 @@
                             </div>
                         </div>
 
-                        <!-- Reservation Policy section -->
-                        <div class="mt-8 bg-blue-50 border-l-4 border-blue-400 p-4 rounded-lg">
-                            <div class="flex">
-                                <div class="flex-shrink-0">
-                                    <svg class="h-5 w-5 text-blue-400" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
-                                    </svg>
-                                </div>
-                                <div class="ml-3">
-                                    <h3 class="text-sm font-medium text-blue-800">Reservation & Deposit Policy</h3>
-                                    <div class="mt-2 text-sm text-blue-700">
-                                        <p class="font-medium mb-2">A deposit is required to secure your reservation:</p>
-                                        <ul class="list-disc pl-5 space-y-1">
-                                            <li>Base deposit: IDR 50,000</li>
-                                            <li>Additional charges may apply for peak times and large groups</li>
-                                            <li>{{ ucfirst(auth()->user()->membership_level) }} members receive {{ match(auth()->user()->membership_level) {
-                                                'bronze' => '5%',
-                                                'silver' => '10%',
-                                                'gold' => '15%',
-                                                'platinum' => '20%',
-                                                default => '0%'
-                                            } }} discount on deposit</li>
-                                            <li>Deposit is fully refundable if cancelled 24 hours before reservation</li>
-                                            <li>Deposit will be deducted from your final bill</li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
                         @if($tables->isNotEmpty())
                             <div class="flex justify-end">
-                                <button type="submit"
+                                <button type="submit" id="submit-button"
                                     class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-md transition duration-150 ease-in-out flex items-center">
                                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                                     </svg>
-                                    Continue to Payment
+                                    Confirm Reservation
                                 </button>
                             </div>
                         @endif
@@ -222,96 +189,71 @@
     @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function() {
-            // Elements
-            const form = document.querySelector('form');
+            console.log('Reservation form loaded');
+
+            // Get all form elements
+            const form = document.getElementById('reservation-form');
             const tableSelect = document.getElementById('table_id');
             const guestsInput = document.getElementById('guests');
             const maxGuestsDisplay = document.getElementById('max-guests-display');
             const dateInput = document.getElementById('date');
             const timeSelect = document.getElementById('time');
-            const submitButton = form.querySelector('button[type="submit"]');
+            const submitButton = document.getElementById('submit-button');
+            const errorContainer = document.getElementById('form-errors');
 
-            // Set minimum date to today
+            // Set today's date as minimum
             const today = new Date().toISOString().split('T')[0];
             dateInput.min = today;
-            if (!dateInput.value) {
-                dateInput.value = today;
+            if (!dateInput.value) dateInput.value = today;
+
+            // Update max guests when table selection changes
+            if (tableSelect) {
+                tableSelect.addEventListener('change', updateMaxGuests);
+                updateMaxGuests(); // Initialize
             }
 
-            // Update max guests based on selected table
-            function updateMaxGuests() {
-                const selectedOption = tableSelect.options[tableSelect.selectedIndex];
-                const capacity = selectedOption.getAttribute('data-capacity');
-
-                // Update input attributes
-                guestsInput.max = capacity;
-                guestsInput.setAttribute('max', capacity);
-
-                // Update display text
-                maxGuestsDisplay.textContent = capacity;
-
-                // If current value exceeds capacity, adjust it
-                if (parseInt(guestsInput.value) > parseInt(capacity)) {
-                    guestsInput.value = capacity;
-                }
-            }
-
-            function parseTime(timeString) {
-                const [hours, minutes] = timeString.split(':').map(Number);
-                return { hours, minutes };
-            }
-            // Form validation
+            // Form validation function
             function validateForm() {
+                console.log('Validating form...');
                 let isValid = true;
                 const errors = [];
 
-                // Get server time from hidden input or API
-                const now = new Date();
-                const selectedDate = new Date(dateInput.value + 'T00:00:00');
+                // Date validation
+                const selectedDate = new Date(dateInput.value);
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
 
-                // Validate date is not in past
-                if (selectedDate < new Date().setHours(0,0,0,0)) {
+                if (selectedDate < today) {
                     errors.push('Please select a date from today onwards');
                     isValid = false;
                 }
 
+                // Time validation
                 if (timeSelect.value) {
                     const [hours, minutes] = timeSelect.value.split(':').map(Number);
                     const selectedDateTime = new Date(selectedDate);
-                    selectedDateTime.setHours(hours, minutes, 0, 0);
+                    selectedDateTime.setHours(hours, minutes);
 
-                    // Check business hours (10 AM - 10 PM)
+                    // Business hours check (10AM - 10PM)
                     if (hours < 10 || hours >= 22) {
                         errors.push('Please select a time between 10 AM and 10 PM');
                         isValid = false;
                     }
 
-                    // Only apply 4-hour minimum for same-day reservations
+                    // 4-hour advance for same-day
                     if (isToday(selectedDate)) {
-                        const nowPlus4Hours = new Date(now.getTime() + (4 * 60 * 60 * 1000));
+                        const nowPlus4Hours = new Date();
+                        nowPlus4Hours.setHours(nowPlus4Hours.getHours() + 4);
                         if (selectedDateTime < nowPlus4Hours) {
-                            errors.push('For same-day reservations, booking must be made at least 4 hours in advance');
+                            errors.push('Same-day bookings require 4-hour advance notice');
                             isValid = false;
                         }
                     }
                 }
 
-                // Display errors
-                const errorContainer = document.getElementById('form-errors') || createErrorContainer();
+                // Display errors if any
                 if (errors.length > 0) {
-                    errorContainer.innerHTML = `
-                        <div class="flex items-center p-4 bg-red-50 border-l-4 border-red-400">
-                            <div class="flex-shrink-0">
-                                <svg class="h-5 w-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
-                                </svg>
-                            </div>
-                            <div class="ml-3">
-                                <p class="text-sm text-red-700">${errors.join('<br>')}</p>
-                            </div>
-                        </div>
-                    `;
-                    errorContainer.style.display = 'block';
+                    showErrors(errors);
                 } else {
                     errorContainer.style.display = 'none';
                 }
@@ -319,126 +261,88 @@
                 return isValid;
             }
 
-            function createErrorContainer() {
-                const container = document.createElement('div');
-                container.id = 'form-errors';
-                container.className = 'mb-4';
-                container.style.display = 'none';
-                form.insertBefore(container, form.firstChild);
-                return container;
+            // Helper function to show errors
+            function showErrors(errors) {
+                errorContainer.innerHTML = `
+                    <div class="flex items-center p-4 bg-red-50 border-l-4 border-red-400">
+                        <div class="flex-shrink-0">
+                            <svg class="h-5 w-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                        </div>
+                        <div class="ml-3">
+                            <p class="text-sm text-red-700">${errors.join('<br>')}</p>
+                        </div>
+                    </div>
+                `;
+                errorContainer.style.display = 'block';
             }
 
-            function formatTime(date) {
-                return date.toLocaleTimeString('en-US', {
-                    hour12: true,
-                    hour: 'numeric',
-                    minute: '2-digit'
-                });
+            // Update max guests based on table capacity
+            function updateMaxGuests() {
+                const selectedOption = tableSelect.options[tableSelect.selectedIndex];
+                const capacity = selectedOption.getAttribute('data-capacity');
+                maxGuestsDisplay.textContent = capacity;
+                guestsInput.max = capacity;
+
+                if (parseInt(guestsInput.value) > parseInt(capacity)) {
+                    guestsInput.value = capacity;
+                }
             }
 
+            // Check if date is today
             function isToday(date) {
                 const today = new Date();
                 return date.getDate() === today.getDate() &&
-                      date.getMonth() === today.getMonth() &&
-                      date.getFullYear() === today.getFullYear();
+                       date.getMonth() === today.getMonth() &&
+                       date.getFullYear() === today.getFullYear();
             }
 
-            // Add an event listener to refresh time slots when date changes
+            // Date change handler - loads new time slots
             dateInput.addEventListener('change', async function() {
                 try {
-                    // Store the currently selected time before updating
-                    const currentSelectedTime = timeSelect.value;
-
-                    // Show loading state and disable the select
                     timeSelect.disabled = true;
                     timeSelect.innerHTML = '<option value="">Loading time slots...</option>';
 
-                    // Clear any existing error messages
-                    const existingError = timeSelect.parentNode.querySelector('.text-red-600');
-                    if (existingError) {
-                        existingError.remove();
-                    }
-
-                    // Get the CSRF token from the meta tag
-                    const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
-
                     const response = await fetch(`/reservations/time-slots?date=${this.value}`, {
-                        method: 'GET',
                         headers: {
                             'Accept': 'application/json',
                             'X-Requested-With': 'XMLHttpRequest',
-                            'X-CSRF-TOKEN': csrfToken
-                        },
-                        credentials: 'same-origin'
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                        }
                     });
 
-                    if (!response.ok) {
-                        throw new Error(`HTTP error! status: ${response.status}`);
-                    }
-
                     const data = await response.json();
-
-                    // Clear the select element
                     timeSelect.innerHTML = '';
 
-                    // Handle no available slots
                     if (!data.slots || Object.keys(data.slots).length === 0) {
-                        timeSelect.innerHTML = '<option value="">No available time slots</option>';
-                        timeSelect.disabled = true;
-
-                        if (isToday(new Date(this.value))) {
-                            const errorDiv = document.createElement('div');
-                            errorDiv.className = 'mt-2 text-sm text-red-600';
-                            errorDiv.textContent = 'No more reservations available for today';
-                            timeSelect.parentNode.appendChild(errorDiv);
-                        }
+                        timeSelect.innerHTML = '<option value="">No available slots</option>';
                         return;
                     }
 
-                    // Populate time slots
-                    timeSelect.disabled = false;
-
-                    // Add a default option
-                    timeSelect.add(new Option('Select a time', '', true, false));
-
-                    // Add time slots
                     Object.entries(data.slots).forEach(([value, label]) => {
-                        const option = new Option(label, value, false, value === currentSelectedTime);
-                        timeSelect.add(option);
+                        timeSelect.add(new Option(label, value));
                     });
 
-                    // Try to restore the previous selection if it exists in new options
-                    if (currentSelectedTime) {
-                        const matchingOption = Array.from(timeSelect.options).find(opt => opt.value === currentSelectedTime);
-                        if (matchingOption) {
-                            timeSelect.value = currentSelectedTime;
-                        } else {
-                            timeSelect.selectedIndex = 0; // Select the default "Select a time" option
-                        }
-                    }
-
+                    timeSelect.disabled = false;
                     validateForm();
                 } catch (error) {
-                    console.error('Error fetching time slots:', error);
-
-                    timeSelect.innerHTML = '<option value="">Error loading time slots</option>';
-                    timeSelect.disabled = true;
-
-                    const errorDiv = document.createElement('div');
-                    errorDiv.className = 'mt-2 text-sm text-red-600';
-                    errorDiv.textContent = 'Failed to load time slots. Please try again or refresh the page.';
-                    timeSelect.parentNode.appendChild(errorDiv);
+                    console.error('Error loading time slots:', error);
+                    timeSelect.innerHTML = '<option value="">Error loading slots</option>';
                 }
             });
 
-            // Prevent form submission if validation fails
-            form.addEventListener('submit', function(e) {
+            // Form submission handler
+            form.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                console.log('Form submission started');
+
                 if (!validateForm()) {
-                    e.preventDefault();
+                    console.log('Form validation failed');
                     return;
                 }
 
-                // Disable submit button to prevent double submission
+                // Disable button and show loading state
                 submitButton.disabled = true;
                 submitButton.innerHTML = `
                     <svg class="animate-spin h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -447,21 +351,37 @@
                     </svg>
                     Processing...
                 `;
-            });
 
-            // Event listeners
-            tableSelect.addEventListener('change', updateMaxGuests);
-            dateInput.addEventListener('change', validateForm);
-            timeSelect.addEventListener('change', validateForm);
-            guestsInput.addEventListener('input', validateForm);
+                try {
+                    const formData = new FormData(form);
+                    const response = await fetch(form.action, {
+                        method: 'POST',
+                        body: formData,
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
 
-            // Initial validation
-            updateMaxGuests();
-            validateForm();
-
-            // Re-enable submit button if form submission fails
-            window.addEventListener('pageshow', function(event) {
-                if (event.persisted) {
+                    // Check response type
+                    const contentType = response.headers.get('content-type');
+                    if (contentType && contentType.includes('application/json')) {
+                        const data = await response.json();
+                        if (data.redirect) {
+                            window.location.href = data.redirect;
+                        } else if (data.success) {
+                            window.location.href = '{{ route("reservations.index") }}';
+                        } else {
+                            throw new Error(data.message || 'Reservation failed');
+                        }
+                    } else {
+                        // Handle HTML response (fallback)
+                        window.location.reload();
+                    }
+                } catch (error) {
+                    console.error('Submission error:', error);
+                    showErrors([error.message || 'Failed to submit reservation']);
+                } finally {
                     submitButton.disabled = false;
                     submitButton.innerHTML = `
                         <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -471,6 +391,11 @@
                     `;
                 }
             });
+
+            // Add other event listeners
+            dateInput.addEventListener('change', validateForm);
+            timeSelect.addEventListener('change', validateForm);
+            if (guestsInput) guestsInput.addEventListener('input', validateForm);
         });
     </script>
     @endpush

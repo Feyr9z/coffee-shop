@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Category;
 use App\Models\MenuItem;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Storage;
 
 class MenuItemSeeder extends Seeder
 {
@@ -14,57 +13,65 @@ class MenuItemSeeder extends Seeder
      */
     public function run(): void
     {
-        // Create food categories with specific menu items
-        $foodCategory = Category::firstOrCreate(
-            ['name' => 'Food'],
+        // Coffee Category
+        $coffeeCategory = Category::firstOrCreate(
+            ['name' => 'Coffee'],
             [
-                'description' => 'Delicious main courses and appetizers',
+                'description' => 'Premium coffee and espresso-based drinks',
                 'status' => 'active'
             ]
         );
 
-        // Create food items
-        $this->createMenuItem($foodCategory, 'Nasi Goreng Special', 25000, 'Special fried rice with chicken, shrimp, and vegetables');
-        $this->createMenuItem($foodCategory, 'Mie Goreng', 23000, 'Stir-fried noodles with vegetables and chicken');
-        $this->createMenuItem($foodCategory, 'Ayam Bakar', 35000, 'Grilled chicken with special sauce');
-        $this->createMenuItem($foodCategory, 'Sate Ayam', 30000, 'Chicken satay with peanut sauce');
+        $this->createMenuItem($coffeeCategory, 'Espresso', 18000, 'Strong Italian coffee shot');
+        $this->createMenuItem($coffeeCategory, 'Americano', 22000, 'Espresso with hot water');
+        $this->createMenuItem($coffeeCategory, 'Cappuccino', 28000, 'Espresso with steamed milk and foam');
+        $this->createMenuItem($coffeeCategory, 'Latte', 30000, 'Espresso with steamed milk and light foam');
+        $this->createMenuItem($coffeeCategory, 'Caramel Macchiato', 35000, 'Vanilla latte with caramel sauce');
 
-        // Create beverage category with items
-        $beverageCategory = Category::firstOrCreate(
-            ['name' => 'Beverages'],
+        // Non-Coffee Category
+        $nonCoffeeCategory = Category::firstOrCreate(
+            ['name' => 'Non-Coffee'],
             [
-                'description' => 'Refreshing drinks and beverages',
+                'description' => 'Tea, juice, and other refreshing beverages',
                 'status' => 'active'
             ]
         );
 
-        // Create beverage items
-        $this->createMenuItem($beverageCategory, 'Es Teh Manis', 8000, 'Sweet iced tea');
-        $this->createMenuItem($beverageCategory, 'Es Jeruk', 10000, 'Fresh orange juice');
-        $this->createMenuItem($beverageCategory, 'Kopi Hitam', 12000, 'Black coffee');
-        $this->createMenuItem($beverageCategory, 'Lemon Tea', 15000, 'Refreshing lemon tea');
+        $this->createMenuItem($nonCoffeeCategory, 'Green Tea Latte', 25000, 'Matcha green tea with steamed milk');
+        $this->createMenuItem($nonCoffeeCategory, 'Chai Tea Latte', 28000, 'Spiced tea with steamed milk');
+        $this->createMenuItem($nonCoffeeCategory, 'Hot Chocolate', 26000, 'Rich chocolate drink with whipped cream');
+        $this->createMenuItem($nonCoffeeCategory, 'Fresh Orange Juice', 20000, 'Freshly squeezed orange juice');
+        $this->createMenuItem($nonCoffeeCategory, 'Iced Lemon Tea', 18000, 'Refreshing lemon tea with ice');
 
-        // Create dessert category with items
-        $dessertCategory = Category::firstOrCreate(
-            ['name' => 'Desserts'],
+        // Pastries Category
+        $pastriesCategory = Category::firstOrCreate(
+            ['name' => 'Pastries'],
             [
-                'description' => 'Sweet treats and desserts',
+                'description' => 'Fresh baked goods and sweet treats',
                 'status' => 'active'
             ]
         );
 
-        // Create dessert items
-        $this->createMenuItem($dessertCategory, 'Es Krim', 15000, 'Vanilla ice cream with chocolate sauce');
-        $this->createMenuItem($dessertCategory, 'Pudding', 12000, 'Caramel pudding');
-        $this->createMenuItem($dessertCategory, 'Pisang Goreng', 10000, 'Fried banana with cheese');
-        $this->createMenuItem($dessertCategory, 'Roti Bakar', 18000, 'Toasted bread with chocolate and cheese');
+        $this->createMenuItem($pastriesCategory, 'Croissant', 15000, 'Buttery French pastry');
+        $this->createMenuItem($pastriesCategory, 'Blueberry Muffin', 18000, 'Fresh baked muffin with blueberries');
+        $this->createMenuItem($pastriesCategory, 'Chocolate Chip Cookie', 12000, 'Homemade chocolate chip cookie');
+        $this->createMenuItem($pastriesCategory, 'Cinnamon Roll', 20000, 'Sweet pastry with cinnamon and glaze');
+        $this->createMenuItem($pastriesCategory, 'Cheesecake Slice', 32000, 'Rich New York style cheesecake');
 
-        // Create some random items for each category using factory
-        Category::all()->each(function ($category) {
-            MenuItem::factory()
-                ->count(3)
-                ->create(['category_id' => $category->id]);
-        });
+        // Light Meals Category
+        $lightMealsCategory = Category::firstOrCreate(
+            ['name' => 'Light Meals'],
+            [
+                'description' => 'Sandwiches, salads, and light snacks',
+                'status' => 'active'
+            ]
+        );
+
+        $this->createMenuItem($lightMealsCategory, 'Club Sandwich', 38000, 'Triple-layer sandwich with chicken, bacon, and vegetables');
+        $this->createMenuItem($lightMealsCategory, 'Caesar Salad', 35000, 'Fresh romaine lettuce with Caesar dressing');
+        $this->createMenuItem($lightMealsCategory, 'Grilled Panini', 32000, 'Pressed sandwich with ham and cheese');
+        $this->createMenuItem($lightMealsCategory, 'Avocado Toast', 28000, 'Sourdough bread with smashed avocado');
+        $this->createMenuItem($lightMealsCategory, 'Bagel with Cream Cheese', 22000, 'Fresh bagel with cream cheese spread');
     }
 
     /**
@@ -79,7 +86,7 @@ class MenuItemSeeder extends Seeder
                 'description' => $description,
                 'price' => $price,
                 'status' => 'available',
-                'discount_percentage' => rand(0, 100) <= 30 ? rand(5, 20) : 0, // 30% chance for discount
+                'discount_percentage' => rand(0, 100) <= 20 ? rand(5, 15) : 0, // 20% chance for discount
             ]
         );
     }

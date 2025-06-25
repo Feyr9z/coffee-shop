@@ -13,7 +13,7 @@
                     Welcome to <span class="text-[#C8A27A]">Kopi Tuan Haji</span>
                 </h1>
                 <p class="mt-6 max-w-2xl mx-auto text-xl text-gray-200 animate-fade-in-up-delay">
-                    Experience the perfect blend of artisanal coffee and cozy ambiance
+                    Kopi yang kami bikin selalu dengan do'a yang terbaik
                 </p>
                 <div class="mt-10 flex flex-col sm:flex-row justify-center gap-4 animate-fade-in-up-delay-2">
                     <a href="{{ route('menu.index') }}"
