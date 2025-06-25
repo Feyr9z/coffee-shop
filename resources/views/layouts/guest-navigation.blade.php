@@ -7,7 +7,7 @@
                 <div class="shrink-0 flex items-center">
                     <a href="{{ route('home') }}" class="flex items-center space-x-2">
                         <x-application-logo class="block h-8 w-auto fill-current text-coffee-600 dark:text-coffee-400" />
-                        <span class="font-semibold text-xl text-coffee-800 dark:text-coffee-200">Coffee Shop</span>
+                        <span class="font-semibold text-xl text-coffee-800 dark:text-coffee-200">Kopi Tuan Haji</span>
                     </a>
                 </div>
 

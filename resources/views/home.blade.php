@@ -10,7 +10,7 @@
         <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center">
                 <h1 class="text-5xl md:text-7xl font-bold text-white mb-6 animate-fade-in-up">
-                    Welcome to <span class="text-[#C8A27A]">Coffee House</span>
+                    Welcome to <span class="text-[#C8A27A]">Kopi Tuan Haji</span>
                 </h1>
                 <p class="mt-6 max-w-2xl mx-auto text-xl text-gray-200 animate-fade-in-up-delay">
                     Experience the perfect blend of artisanal coffee and cozy ambiance
