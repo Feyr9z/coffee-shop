@@ -154,7 +154,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                           d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
                                 </svg>
-                                <span>123 Coffee Street, Jakarta</span>
+                                <span>Suatu Jalan Di Pontianak</span>
                             </li>
                             <li class="flex items-center space-x-2">
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
