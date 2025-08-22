@@ -1,13 +1,18 @@
 @component('mail::message')
-# New Contact Form Submission
+# New Message from {{ $data['name'] }}
 
-**Name:** {{ $data['name'] }}
-**Email:** {{ $data['email'] }}
+@component('mail::panel')
 **Subject:** {{ $data['subject'] }}
 
-**Message:**
 {{ $data['message'] }}
 
-Thanks,<br>
-{{ config('app.name') }}
+---
+**Contact Details**
+Email: {{ $data['email'] }}
+@endcomponent
+
+Thank you for reaching out to us. We'll get back to you shortly.
+
+Best regards,
+{{ config('app.name') }} Team
 @endcomponent

@@ -19,14 +19,14 @@
                                         <h3 class="text-2xl font-bold text-[#C8A27A]">5+</h3>
                                         <p class="mt-2 text-sm text-gray-600">Years Experience</p>
                                     </div>
-                                    <div>
+                                    {{-- <div>
                                         <h3 class="text-2xl font-bold text-[#C8A27A]">50+</h3>
                                         <p class="mt-2 text-sm text-gray-600">Coffee Varieties</p>
                                     </div>
                                     <div>
                                         <h3 class="text-2xl font-bold text-[#C8A27A]">1000+</h3>
                                         <p class="mt-2 text-sm text-gray-600">Happy Customers</p>
-                                    </div>
+                                    </div> --}}
                                 </div>
                             </div>
                             <div class="relative h-96">

@@ -12,14 +12,14 @@ class PageController extends Controller
     {
         $team = [
             [
-                'name' => 'John Doe',
-                'position' => 'Founder & Head Chef',
-                'image' => 'images/team/founder.jpg',
+                'name' => 'Tuan Haji',
+                'position' => 'Founder',
+                'image' => 'images/team/test.jpg',
                 'description' => 'With over 15 years of culinary experience.'
             ],
             [
-                'name' => 'Jane Smith',
-                'position' => 'Head Barista',
+                'name' => 'Irsyad',
+                'position' => 'Founder & Head Barista',
                 'image' => 'images/team/barista.jpg',
                 'description' => 'Certified coffee expert with international experience.'
             ],
@@ -63,7 +63,7 @@ class PageController extends Controller
         ]);
 
         // Send email
-        Mail::to('info@coffeehouse.com')->send(new ContactFormMail($validated));
+        Mail::to('noreply@coffeehouse.test')->send(new ContactFormMail($validated));
 
         return back()->with('success', 'Thank you for your message. We will get back to you soon!');
     }
