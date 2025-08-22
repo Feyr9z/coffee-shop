@@ -13,14 +13,14 @@ class RatingController extends Controller
     {
         $validated = $request->validate([
             'rating' => 'required|integer|between:1,5',
-            'review' => 'required|string|max:500'
+            'review' => 'nullable|string|max:200'
         ]);
 
         $rating = Rating::create([
             'user_id' => auth()->id(),
             'product_id' => null,
             'rating' => $validated['rating'],
-            'review' => $validated['review']
+            'review' => $validated['review'] ?? null
         ]);
 
         return redirect()->back()->with('success', 'Thank you for your review!');

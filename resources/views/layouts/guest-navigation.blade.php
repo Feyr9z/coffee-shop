@@ -72,12 +72,18 @@
                             <x-dropdown align="right" width="48">
                                 <x-slot name="trigger">
                                     <button class="flex items-center transition duration-150 ease-in-out
-                                                 group hover:bg-coffee-50 dark:hover:bg-coffee-900/50 rounded-full p-1">
-                                        <div class="h-8 w-8 rounded-full bg-coffee-100 dark:bg-coffee-800 flex items-center justify-center">
-                                            <span class="text-sm font-medium text-coffee-600 dark:text-coffee-400">
-                                                {{ substr(Auth::user()->name, 0, 1) }}
-                                            </span>
-                                        </div>
+                                                group hover:bg-coffee-50 dark:hover:bg-coffee-900/50 rounded-full p-1">
+                                        @if(Auth::user()->avatar)
+                                            <img src="{{ Storage::url(Auth::user()->avatar) }}"
+                                                alt="{{ Auth::user()->name }}"
+                                                class="h-8 w-8 rounded-full object-cover">
+                                        @else
+                                            <div class="h-8 w-8 rounded-full bg-coffee-100 dark:bg-coffee-800 flex items-center justify-center">
+                                                <span class="text-sm font-medium text-coffee-600 dark:text-coffee-400">
+                                                    {{ substr(Auth::user()->name, 0, 1) }}
+                                                </span>
+                                            </div>
+                                        @endif
                                     </button>
                                 </x-slot>
 
@@ -182,11 +188,17 @@
                 <div class="pt-4 pb-1 border-t border-gray-200 dark:border-gray-700">
                     <div class="flex items-center px-4">
                         <div class="flex-shrink-0">
-                            <div class="h-8 w-8 rounded-full bg-coffee-100 dark:bg-coffee-800 flex items-center justify-center">
-                                <span class="text-sm font-medium text-coffee-600 dark:text-coffee-400">
-                                    {{ substr(Auth::user()->name, 0, 1) }}
-                                </span>
-                            </div>
+                            @if(Auth::user()->avatar)
+                                <img src="{{ Storage::url(Auth::user()->avatar) }}"
+                                    alt="{{ Auth::user()->name }}"
+                                    class="h-8 w-8 rounded-full object-cover">
+                            @else
+                                <div class="h-8 w-8 rounded-full bg-coffee-100 dark:bg-coffee-800 flex items-center justify-center">
+                                    <span class="text-sm font-medium text-coffee-600 dark:text-coffee-400">
+                                        {{ substr(Auth::user()->name, 0, 1) }}
+                                    </span>
+                                </div>
+                            @endif
                         </div>
                         <div class="ml-3">
                             <div class="font-medium text-base text-gray-800 dark:text-gray-200">{{ Auth::user()->name }}</div>

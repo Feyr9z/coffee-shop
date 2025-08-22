@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\MenuItem;
 use App\Models\Rating;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
 
 class HomeController extends Controller
 {
@@ -23,12 +25,14 @@ class HomeController extends Controller
         // Get real ratings from database
         $testimonials = Rating::with('user')
             ->orderBy('created_at', 'desc')
-            ->take(3)
+            ->take(20)
             ->get()
             ->map(function($rating) {
                 return (object)[
                     'name' => $rating->user->name,
-                    'avatar' => $rating->user->avatar ?? 'images/testimonials/default-avatar.jpg',
+                    'avatar' => $rating->user->avatar
+                        ? Storage::url($rating->user->avatar)
+                        : asset('images/default-avatar.png'),
                     'rating' => $rating->rating,
                     'content' => $rating->review
                 ];
