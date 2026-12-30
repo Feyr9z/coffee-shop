@@ -4,7 +4,8 @@ A full-stack coffee shop web application for **Kopi Tuan Haji** featuring an onl
 
 ## Screenshots
 
-_Screenshots coming soon._
+![Coffee Shop Storefront](docs/screenshots/home.png)
+![Menu Catalog](docs/screenshots/menu.png)
 
 ## Features
 
